@@ -165,7 +165,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--book", type=Path, default=DEFAULT_BOOK)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--summary", type=Path, default=DEFAULT_SUMMARY)
-    parser.add_argument("--count", type=int, default=25)
+    parser.add_argument("--count", type=int, default=100)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--min-plies", type=int, default=6)
     parser.add_argument("--max-plies", type=int, default=10)

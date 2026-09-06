@@ -78,7 +78,7 @@ class PublishTests(unittest.TestCase):
                 json.dumps(
                     {
                         "schema_version": 1,
-                        "bots": [{"id": "tabounv1"}, {"id": "tabounv2"}],
+                        "bots": [{"id": "tabounv1"}, {"id": "tabounv2"}, {"id": "tabounv3"}],
                     }
                 ),
                 encoding="utf-8",
@@ -98,6 +98,9 @@ class PublishTests(unittest.TestCase):
             self.assertEqual(
                 json.loads((root / "latest.json").read_text())["run_id"], "test-run"
             )
+            # Only the bots that played are described in the bundle, in file order.
+            published_bots = json.loads((run_dir / "bots.json").read_text())["bots"]
+            self.assertEqual([bot["id"] for bot in published_bots], ["tabounv1", "tabounv2"])
             with self.assertRaisesRegex(ValueError, "immutable"):
                 publish_run("test-run", root, bots_path)
 

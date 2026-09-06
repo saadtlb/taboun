@@ -40,6 +40,9 @@ def load_bots(path: Path, participants: set[str]) -> dict:
     missing = participants - bot_ids
     if missing:
         raise ValueError(f"bots.json is missing: {', '.join(sorted(missing))}")
+    # The bundle describes this tournament, not the whole lineage: a bot that
+    # did not play has no card here. The website shows the lineage on its own.
+    document["bots"] = [bot for bot in document["bots"] if bot.get("id") in participants]
     return document
 
 

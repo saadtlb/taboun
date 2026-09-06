@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.arena.run_tournament import (
     DEFAULT_OPENINGS,
+    OFFICIAL_ROUNDS,
     REPO_ROOT,
     TournamentConfig,
     build_fastchess_command,
@@ -66,8 +67,9 @@ class TournamentCommandTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_bots("tabounv12,unknown")
 
-    def test_official_opening_file_has_25_games(self) -> None:
-        self.assertEqual(opening_count(DEFAULT_OPENINGS), 25)
+    def test_official_opening_file_matches_the_official_size(self) -> None:
+        # One opening per official round: the suite and the constant move together.
+        self.assertEqual(opening_count(DEFAULT_OPENINGS), OFFICIAL_ROUNDS)
 
 
 if __name__ == "__main__":

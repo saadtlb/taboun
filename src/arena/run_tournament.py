@@ -24,7 +24,7 @@ from src.bot import BOT_REGISTRY
 DEFAULT_OPENINGS = REPO_ROOT / "data" / "openings" / "arena_openings.pgn"
 RUNS_DIR = REPO_ROOT / "data" / "arena" / "runs"
 PILOT_ROUNDS = 10
-OFFICIAL_ROUNDS = 25
+OFFICIAL_ROUNDS = 100
 DEFAULT_SEED = 20260814
 
 

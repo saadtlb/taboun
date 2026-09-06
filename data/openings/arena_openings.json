@@ -1,8 +1,8 @@
 {
   "seed": 20260814,
-  "count": 25,
+  "count": 100,
   "min_plies": 6,
   "max_plies": 10,
   "book_sha256": "ce8378858a8ffa4a4dcf4a26c08f728115abaeadb9fc67b282a452a8bacff8bb",
-  "pgn_sha256": "cc0860774428acd5d16db07a26b85fed110c01c0cefe3d9daeeae6e801cd145d"
+  "pgn_sha256": "7a349b57f2a14eed5e4c9a62b4dceb6abd5b688b8f0fa026add61b9344372cbf"
 }
