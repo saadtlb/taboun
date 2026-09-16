@@ -90,8 +90,8 @@ Tournaments also need the fastchess and Ordo binaries. Their paths are passed on
 
 1. It is written as one new file with one new idea, and registered next to the others.
 2. It plays its predecessor in a sequential probability ratio test. Same clock, same mirrored openings, books off, until the test decides whether it is better.
-3. It is committed on `main`. The arena replays itself: every version against every other one, on the official conditions.
-4. The tournament is published as an immutable bundle with its games, its ranking and its manifest, and the website picks it up.
+3. It is committed on `main`, then it plays the published pool in a gauntlet on the official conditions. The older versions are frozen, so their games are inherited rather than replayed.
+4. The run is published as an immutable bundle with its games, its ranking and its manifest, and the website picks it up.
 
 Older versions never change. When a version receives a time budget it did not have historically, the budget only bounds its search. It never deepens it.
 
@@ -100,22 +100,23 @@ Older versions never change. When a version receives a time budget it did not ha
 Everything runs from the repository root and writes only under `data/arena/`.
 
 ```bash
-python -m src.arena.build_openings                                              # the deterministic 100-opening suite
-python -m src.arena.run_tournament --fastchess /path/to/fastchess               # 10-opening pilot
-python -m src.arena.run_tournament --fastchess /path/to/fastchess --official    # 100 openings, the official size
-python -m src.arena.run_tournament --fastchess /path/to/fastchess --run-id ID --resume
-python -m src.arena.ranking ID --ordo /path/to/ordo
-python -m src.arena.publish ID
+python -m src.arena.build_openings                                                        # the deterministic 100-opening suite
+python -m src.arena.run --fastchess /path/to/fastchess --ordo /path/to/ordo               # 10-opening pilot, every bot
+python -m src.arena.run --fastchess /path/to/fastchess --ordo /path/to/ordo --official    # 100 openings, the official size
+python -m src.arena.run --fastchess /path/to/fastchess --ordo /path/to/ordo --official --new tabounv14
 ```
 
-Each run lives in `data/arena/runs/ID` with its PGN, its logs, the opening file it used and a manifest that records the code revision, tool versions, hardware and complete command. The ranking step calls Ordo and writes `ranking.json` and `ranking.csv`. Publication validates every move and every total, then atomically updates `data/arena/latest.json`. A published run is immutable. Rerun under a new ID instead of editing.
+One command plays the tournament, ranks it with Ordo and publishes it. With `--new` the listed bots play a gauntlet against the participants of the latest published run and against each other, and the run inherits the published games, so a new bot costs a few thousand games instead of a full round robin. The three steps also exist on their own as `run_tournament`, `ranking` and `publish`, see `src/arena/README.md`.
 
-On the server nobody types these commands. A daemon in `geheim-land` watches `main` and replays the official tournament whenever a commit changes `src/` or the opening suite, then ranks and publishes. The commands above are for running the same pipeline by hand, anywhere else.
+Each run lives in `data/arena/runs/ID` with its PGN, its logs, the opening file it used and a manifest that records the code revision, tool versions, hardware and complete command. The ranking step writes `ranking.json` and `ranking.csv`. Publication validates every move and every total, then atomically updates `data/arena/latest.json`. A published run is immutable. Rerun under a new ID instead of editing. A tournament never resumes, an interrupted one is played again under a new ID.
+
+The website reads `data/arena/runner-state.json`, which the command keeps up to date, to show whether a run is in progress and how far it is.
 
 To test a candidate against the previous version before spending a full round robin, run the sequential test. It stops on its own, with a hard limit of 500 opening pairs.
 
 ```bash
 python -m src.arena.run_sprt tabounv14 tabounv13 --fastchess /path/to/fastchess --tc 10+0.1
+python -m src.arena.run_sprt tabounv14 tabounv14 --baseline-option NullMove=false --fastchess /path/to/fastchess --tc 10+0.1
 ```
 
 ## Technical details
@@ -187,9 +188,9 @@ The website lives in the sibling repository `geheim-land`, app `apps/taboun_ches
 | --- | --- | --- |
 | `web` | `data/`, read only | Arena page, replay, PostgreSQL archive of published runs, bot cards from `data/bots.json` |
 | `chess-engine` | the repository, read only | interactive Play page, bots with a 2 second budget; restarts itself when the registry changes |
-| `arena-runner` | repository read only, `data/arena` writable | replays the official tournament on its own whenever `main` changes the code or the opening suite, then ranks and publishes |
+| `arena-runner` | repository read only, `data/arena` writable | runs the arena command by hand, then the website reads the published run |
 
-Adding a bot takes four steps. Write `src/bot/tabounv15.py`. Register it in `src/bot/__init__.py`. Add its card to `data/bots.json`. Commit on `main`, because the tournament records the commit it plays and refuses a dirty tree. The sequential test stays a development tool, run it before committing if you want the number. Within a minute the server starts the full tournament, about a day at 100 openings. When it is published, the Arena shows the new list and Play already knows the bot.
+Adding a bot takes five steps. Write `src/bot/tabounv15.py`. Register it in `src/bot/__init__.py`. Add its card to `data/bots.json`. Commit on `main`, because the tournament records the commit it plays and refuses a dirty tree. Then launch the arena with `python -m src.arena.run --official --new tabounv15`, which plays the new bot against the published pool and inherits the published games, about half a day at 100 openings instead of several days for a full round robin. The sequential test stays a development tool, run it before committing if you want the number. When the run is published, the Arena shows the new list and Play already knows the bot.
 
 ### Layout
 
@@ -211,13 +212,13 @@ taboun/
 │   ├── evaluation/             # one evaluation function per file
 │   ├── opening/                # Polyglot book lookup
 │   ├── uci/                    # UCI engine, engine.py, score.py, __main__.py
-│   ├── arena/                  # fastchess pipeline, see src/arena/README.md
+│   ├── arena/                  # arena command, fastchess, Ordo, publication, SPRT, see src/arena/README.md
 │   └── game/  ui/  main.py     # terminal game against a bot
 └── tests/
     ├── bots/                   # historical moves, time limits, opening book switch, V12 to V14
     ├── uci/                    # protocol parsing, clock allocation, subprocess sessions
     ├── evaluation/             # PeSTO tables, phase and symmetry
-    └── arena/                  # openings, tournament command, ranking, publication, SPRT
+    └── arena/                  # openings, tournament and gauntlet commands, arena run, ranking, publication, SPRT
 ```
 
 Every module is imported through the `src` package, for example `from src.bot import BOT_REGISTRY`, and every command runs from the repository root with `python -m`. Generated files only live under `data/arena/`.

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.arena.run_sprt import build_sprt_command, read_decision
+from src.arena.run_sprt import build_sprt_command, engine_names, parse_options, read_decision
 
 
 class SprtCommandTests(unittest.TestCase):
@@ -40,6 +40,45 @@ class SprtCommandTests(unittest.TestCase):
         self.assertIn("500", command)
         self.assertNotIn("-draw", command)
         self.assertNotIn("-resign", command)
+
+    def test_options_reach_each_engine_and_name_the_roles(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            command = build_sprt_command(
+                Path("/usr/local/bin/fastchess"),
+                candidate="tabounv14",
+                baseline="tabounv14",
+                python=Path(sys.executable),
+                openings=root / "openings.pgn",
+                run_dir=root,
+                time_control="10+0.1",
+                concurrency=2,
+                max_pairs=500,
+                seed=1,
+                elo0=0,
+                elo1=5,
+                alpha=0.05,
+                beta=0.05,
+                max_moves=200,
+                resume=False,
+                candidate_options={},
+                baseline_options={"NullMove": "false", "SyzygyPath": "/tables"},
+            )
+        self.assertIn("name=tabounv14-candidate", command)
+        self.assertIn("name=tabounv14-baseline", command)
+        self.assertEqual(command.count("args=-m src.uci tabounv14 --no-book"), 2)
+        baseline_start = command.index("name=tabounv14-baseline")
+        self.assertIn("option.NullMove=false", command[baseline_start:])
+        self.assertIn("option.SyzygyPath=/tables", command[baseline_start:])
+        self.assertNotIn("option.NullMove=false", command[:baseline_start])
+
+    def test_option_parsing_and_engine_names(self) -> None:
+        self.assertEqual(parse_options(["NullMove=false", " LMR = true "]), {"NullMove": "false", "LMR": "true"})
+        self.assertEqual(parse_options(None), {})
+        with self.assertRaises(ValueError):
+            parse_options(["NullMove"])
+        self.assertEqual(engine_names("tabounv14", "tabounv13"), ("tabounv14", "tabounv13"))
+        self.assertEqual(engine_names("tabounv14", "tabounv14"), ("tabounv14-candidate", "tabounv14-baseline"))
 
     def test_decision_is_explicit(self) -> None:
         self.assertEqual(read_decision(["SPRT: H1 was accepted"]), "h1_accepted")

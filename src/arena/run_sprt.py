@@ -1,4 +1,9 @@
-"""Run a bounded fastchess SPRT match between a candidate and its baseline."""
+"""Run a bounded fastchess SPRT match between a candidate and its baseline.
+
+Each side may receive UCI options, so the same bot can play itself with one
+technique switched off. The engines are then named after their role, which is
+what the PGN and the run id show.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +33,26 @@ from src.bot import BOT_REGISTRY
 DEFAULT_ELO0 = 0.0
 DEFAULT_ELO1 = 5.0
 DEFAULT_ALPHA = 0.05
+CANDIDATE_SUFFIX = "-candidate"
+BASELINE_SUFFIX = "-baseline"
+
+
+def parse_options(raw_options: list[str] | None) -> dict[str, str]:
+    """Turn repeated ``Name=value`` arguments into a dictionary."""
+    options: dict[str, str] = {}
+    for raw in raw_options or []:
+        name, separator, value = raw.partition("=")
+        if not separator or not name.strip() or not value.strip():
+            raise ValueError(f"options are written Name=value, not {raw!r}")
+        options[name.strip()] = value.strip()
+    return options
+
+
+def engine_names(candidate: str, baseline: str) -> tuple[str, str]:
+    """Distinct fastchess names, with a role suffix when both sides are one bot."""
+    if candidate != baseline:
+        return candidate, baseline
+    return candidate + CANDIDATE_SUFFIX, baseline + BASELINE_SUFFIX
 DEFAULT_BETA = 0.05
 DEFAULT_MAX_PAIRS = 500
 
@@ -50,19 +75,24 @@ def build_sprt_command(
     beta: float,
     max_moves: int,
     resume: bool,
+    candidate_options: dict[str, str] | None = None,
+    baseline_options: dict[str, str] | None = None,
 ) -> list[str]:
     """Build the command as an argument list, never as a shell string."""
     command = [str(executable)]
-    for bot_name in (candidate, baseline):
+    names = engine_names(candidate, baseline)
+    options = (candidate_options or {}, baseline_options or {})
+    for bot_name, engine_name, engine_options in zip((candidate, baseline), names, options):
         command.extend(
             [
                 "-engine",
                 f"cmd={python}",
-                f"name={bot_name}",
+                f"name={engine_name}",
                 f"args=-m src.uci {bot_name} --no-book",
                 f"dir={REPO_ROOT}",
                 "proto=uci",
                 "restart=off",
+                *(f"option.{name}={value}" for name, value in engine_options.items()),
             ]
         )
     command.extend(
@@ -145,8 +175,8 @@ def run_and_capture(command: list[str], output_path: Path) -> tuple[int, list[st
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("candidate", help="New bot under test, for example tabounv13.")
-    parser.add_argument("baseline", help="Previous accepted bot, for example tabounv12.")
+    parser.add_argument("candidate", help="New bot under test, for example tabounv14.")
+    parser.add_argument("baseline", help="Previous accepted bot, for example tabounv13. May be the candidate itself with other options.")
     parser.add_argument("--fastchess", type=Path)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
     parser.add_argument("--openings", type=Path, default=DEFAULT_OPENINGS)
@@ -159,6 +189,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--elo1", type=float, default=DEFAULT_ELO1)
     parser.add_argument("--alpha", type=float, default=DEFAULT_ALPHA)
     parser.add_argument("--beta", type=float, default=DEFAULT_BETA)
+    parser.add_argument(
+        "--candidate-option",
+        action="append",
+        metavar="NAME=VALUE",
+        help="UCI option for the candidate, repeatable, for example NullMove=false.",
+    )
+    parser.add_argument(
+        "--baseline-option",
+        action="append",
+        metavar="NAME=VALUE",
+        help="UCI option for the baseline, repeatable.",
+    )
     parser.add_argument("--run-id")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -173,8 +215,10 @@ def main() -> None:
         baseline = args.baseline.lower()
         if candidate not in BOT_REGISTRY or baseline not in BOT_REGISTRY:
             raise ValueError("candidate and baseline must be registered bots")
-        if candidate == baseline:
-            raise ValueError("candidate and baseline must be different")
+        candidate_options = parse_options(args.candidate_option)
+        baseline_options = parse_options(args.baseline_option)
+        if candidate == baseline and candidate_options == baseline_options:
+            raise ValueError("one bot on both sides needs different options")
         if args.elo1 <= args.elo0:
             raise ValueError("elo1 must be greater than elo0")
         if not 0 < args.alpha < 1 or not 0 < args.beta < 1:
@@ -194,7 +238,8 @@ def main() -> None:
 
         commit = current_commit()
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        run_id = args.run_id or f"sprt-{candidate}-vs-{baseline}-{timestamp}-{commit[:8]}"
+        candidate_name, baseline_name = engine_names(candidate, baseline)
+        run_id = args.run_id or f"sprt-{candidate_name}-vs-{baseline_name}-{timestamp}-{commit[:8]}"
         if "/" in run_id or run_id in {"", ".", ".."}:
             raise ValueError("run-id must be one directory name")
         run_dir = RUNS_DIR / run_id
@@ -225,6 +270,8 @@ def main() -> None:
             beta=args.beta,
             max_moves=args.max_moves,
             resume=args.resume,
+            candidate_options=candidate_options,
+            baseline_options=baseline_options,
         )
         if args.dry_run:
             print(shlex.join(command))
@@ -250,6 +297,8 @@ def main() -> None:
                 beta=args.beta,
                 max_moves=args.max_moves,
                 resume=False,
+                candidate_options=candidate_options,
+                baseline_options=baseline_options,
             )
 
         if args.resume:
@@ -268,6 +317,10 @@ def main() -> None:
                 "settings": {
                     "candidate": candidate,
                     "baseline": baseline,
+                    "candidate_name": candidate_name,
+                    "baseline_name": baseline_name,
+                    "candidate_options": candidate_options,
+                    "baseline_options": baseline_options,
                     "time_control": args.tc,
                     "concurrency": args.concurrency,
                     "max_pairs": args.max_pairs,
