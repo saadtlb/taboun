@@ -23,6 +23,7 @@ The whole project is written to be read. Each version is one small file, and eve
 | V11 | Opening book | Plays the first moves from the Komodo book. |
 | V12 | Mate distance and a smarter table | Prefers the fastest mate and stores the best move of every position. |
 | V13 | PeSTO evaluation | Replaces the hand-written evaluation by tables tuned automatically and blended by game phase. |
+| V14 | Modern search | Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases. Each technique has a switch. |
 
 Every bot has the same interface. It takes a board and returns a move.
 
@@ -66,11 +67,11 @@ The game asks a few questions. Start from the initial position or load a FEN or 
 Every bot speaks UCI, the protocol chess programs use to talk to engines. Point your GUI or tournament manager at this command, run from the repository root.
 
 ```bash
-python -m src.uci tabounv13
-python -m src.uci tabounv13 --no-book
+python -m src.uci tabounv14
+python -m src.uci tabounv14 --no-book
 ```
 
-The adapter understands game clocks, fixed time per move, fixed depth, stop, FEN positions and move histories. V11 to V13 expose the standard `OwnBook` option. The `info score` line is a static evaluation of the position after the chosen move. It exists for tooling and must never be used to adjudicate games.
+The adapter understands game clocks, fixed time per move, fixed depth, stop, FEN positions and move histories. V11 to V14 expose the standard `OwnBook` option. V14 also exposes one option per search technique, `KillerMoves`, `HistoryHeuristic`, `NullMove`, `PVS`, `AspirationWindows`, `LMR` and `Futility`, all on by default, so that each one can be measured on its own. Its `SyzygyPath` option points at a folder of Syzygy tablebases, for example the tables up to five pieces downloaded into `data/syzygy/`, which git ignores. With the path empty the bot plays without tables. The `info score` line is a static evaluation of the position after the chosen move. It exists for tooling and must never be used to adjudicate games.
 
 ## Installation
 
@@ -136,13 +137,13 @@ python -m src.arena.run_sprt tabounv14 tabounv13 --fastchess /path/to/fastchess 
 | `evaluate_simplified` | `src/evaluation/simplified_evaluation_function.py` | V3 to V8 | yes |
 | `evaluate_improved` | `src/evaluation/improved_evaluation_function.py` | V9 to V11 | yes |
 | `evaluate_fast` | `src/evaluation/fast_evaluation_function.py` | V12 | no, the search does |
-| `evaluate_pesto` | `src/evaluation/pesto_evaluation_function.py` | V13 | no, the search does |
+| `evaluate_pesto` | `src/evaluation/pesto_evaluation_function.py` | V13 and V14 | no, the search does |
 
 The first three return a flat mate score that does not depend on how far away the mate is, so every mating line looks equally good and a bot can shuffle instead of mating. V10 draws king and queen against king for that reason. An evaluation cannot fix this because it does not know the search ply. `evaluate_fast` therefore scores only live positions, and V12 scores mates in the search by their distance.
 
 `evaluate_simplified` and `evaluate_improved` were made faster, by 13 and 3.3 times, without changing a single score, so V3 to V11 still play exactly the same moves.
 
-`evaluate_pesto` drops every hand-written term. It is PeSTO, the evaluation of the engine RofChade. Two piece-square tables per piece, one for the middlegame and one for the endgame, tuned automatically and blended by a game phase computed from the remaining material. V13 runs V12's search on it.
+`evaluate_pesto` drops every hand-written term. It is PeSTO, the evaluation of the engine RofChade. Two piece-square tables per piece, one for the middlegame and one for the endgame, tuned automatically and blended by a game phase computed from the remaining material. V13 runs V12's search on it. V14 keeps it and replaces the search by a negamax with the classic pruning and ordering techniques, each behind a switch. With every switch off V14 plays exactly like V13, which the tests check.
 
 ### Time limits and opening books
 
@@ -152,12 +153,12 @@ V2 to V9 accept an optional `time_limit` in seconds.
 bot = tabounV7(time_limit=2.0)
 ```
 
-The default is `None`, which preserves the historical fixed-depth behaviour. With a limit, the bot uses iterative deepening up to its historical maximum depth and returns the best move from the last completed depth. V10 to V13 keep their historical default of one second.
+The default is `None`, which preserves the historical fixed-depth behaviour. With a limit, the bot uses iterative deepening up to its historical maximum depth and returns the best move from the last completed depth. V10 to V14 keep their historical default of one second.
 
-V11 to V13 read the Komodo Polyglot book in `data/openings/books/komodo3.bin` before searching. The book can be disabled, and tournaments always do.
+V11 to V14 read the Komodo Polyglot book in `data/openings/books/komodo3.bin` before searching. The book can be disabled, and tournaments always do.
 
 ```python
-bot = tabounV13(use_book=False)
+bot = tabounV14(use_book=False)
 ```
 
 ### Published bundle
@@ -188,7 +189,7 @@ The website lives in the sibling repository `geheim-land`, app `apps/taboun_ches
 | `chess-engine` | the repository, read only | interactive Play page, bots with a 2 second budget; restarts itself when the registry changes |
 | `arena-runner` | repository read only, `data/arena` writable | replays the official tournament on its own whenever `main` changes the code or the opening suite, then ranks and publishes |
 
-Adding a bot takes four steps. Write `src/bot/tabounv14.py`. Register it in `src/bot/__init__.py`. Add its card to `data/bots.json`. Commit on `main`, because the tournament records the commit it plays and refuses a dirty tree. The sequential test stays a development tool, run it before committing if you want the number. Within a minute the server starts the full tournament, about a day at 100 openings. When it is published, the Arena shows the new list and Play already knows the bot.
+Adding a bot takes four steps. Write `src/bot/tabounv15.py`. Register it in `src/bot/__init__.py`. Add its card to `data/bots.json`. Commit on `main`, because the tournament records the commit it plays and refuses a dirty tree. The sequential test stays a development tool, run it before committing if you want the number. Within a minute the server starts the full tournament, about a day at 100 openings. When it is published, the Arena shows the new list and Play already knows the bot.
 
 ### Layout
 
@@ -197,8 +198,9 @@ taboun/
 ├── README.md
 ├── data/
 │   ├── bots.json               # editorial card of each bot version, shown on the site
+│   ├── syzygy/                 # optional Syzygy tablebases for V14 (not in git)
 │   ├── openings/
-│   │   ├── books/komodo3.bin   # Polyglot book used by V11 to V13 and by the opening builder
+│   │   ├── books/komodo3.bin   # Polyglot book used by V11 to V14 and by the opening builder
 │   │   ├── arena_openings.pgn  # deterministic 25-opening suite played in tournaments
 │   │   └── arena_openings.json # seed, count and SHA-256 of that suite
 │   └── arena/
@@ -212,7 +214,7 @@ taboun/
 │   ├── arena/                  # fastchess pipeline, see src/arena/README.md
 │   └── game/  ui/  main.py     # terminal game against a bot
 └── tests/
-    ├── bots/                   # historical moves, time limits, opening book switch, V12 and V13
+    ├── bots/                   # historical moves, time limits, opening book switch, V12 to V14
     ├── uci/                    # protocol parsing, clock allocation, subprocess sessions
     ├── evaluation/             # PeSTO tables, phase and symmetry
     └── arena/                  # openings, tournament command, ranking, publication, SPRT

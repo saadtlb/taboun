@@ -9,3 +9,4 @@ data/arena/runs/*
 data/arena/latest.json
 data/arena/runner-state.json
 data/arena/runner-logs/
+data/syzygy/

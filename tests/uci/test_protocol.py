@@ -53,6 +53,29 @@ class InProcessProtocolTests(unittest.TestCase):
         self.assertFalse(engine.bot.use_book)
         self.assertIn("uciok", output.getvalue())
         self.assertIn("readyok", output.getvalue())
+        self.assertNotIn("type string", output.getvalue())
+
+    def test_declared_options_are_announced_applied_and_kept(self) -> None:
+        output = io.StringIO()
+        engine = UciEngine("tabounv14", output=output)
+        engine.handle("uci")
+        announced = output.getvalue()
+        self.assertIn("option name NullMove type check default true", announced)
+        self.assertIn("option name SyzygyPath type string default <empty>", announced)
+
+        engine.handle("setoption name NullMove value false")
+        engine.handle("setoption name SyzygyPath value /Tables/Syzygy")
+        engine.handle("setoption name NoSuchOption value 3")
+        self.assertFalse(engine.bot.null_move)
+        self.assertEqual(engine.bot.syzygy_path, "/Tables/Syzygy")
+
+        engine.handle("ucinewgame")
+        self.assertFalse(engine.bot.null_move)
+        self.assertTrue(engine.bot.pvs)
+        self.assertEqual(engine.bot.syzygy_path, "/Tables/Syzygy")
+
+        engine.handle("setoption name SyzygyPath value <empty>")
+        self.assertEqual(engine.bot.syzygy_path, "")
 
 
 class SubprocessProtocolTests(unittest.TestCase):

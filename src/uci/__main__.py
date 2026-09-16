@@ -14,7 +14,7 @@ def parse_args() -> argparse.Namespace:
         description="Run a Taboun bot as a UCI engine.",
     )
     parser.add_argument("bot", choices=BOT_REGISTRY, help="Bot version to run.")
-    parser.add_argument("--no-book", action="store_true", help="Disable the V11/V12 opening book.")
+    parser.add_argument("--no-book", action="store_true", help="Disable the opening book of the bots that have one.")
     return parser.parse_args()
 
 

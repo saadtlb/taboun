@@ -11,6 +11,7 @@ from src.bot.tabounv10 import tabounV10
 from src.bot.tabounv11 import tabounV11
 from src.bot.tabounv12 import tabounV12
 from src.bot.tabounv13 import tabounV13
+from src.bot.tabounv14 import tabounV14
 
 BOT_REGISTRY = {
     "tabounv1": tabounV1,
@@ -26,4 +27,5 @@ BOT_REGISTRY = {
     "tabounv11": tabounV11,
     "tabounv12": tabounV12,
     "tabounv13": tabounV13,
+    "tabounv14": tabounV14,
 }

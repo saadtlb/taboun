@@ -4,6 +4,12 @@ The adapter owns protocol parsing and clock allocation. Bots keep their simple
 ``choose_move(board)`` API and only receive a per-move budget. The command
 line entry point lives in ``src/uci/__main__.py`` and the static ``info score``
 telemetry in ``src/uci/score.py``.
+
+A bot may declare UCI options with a class attribute ``uci_options`` that maps
+each option name to a constructor keyword. The type and the default come from
+the constructor signature, a bool becomes a ``check`` option and a str a
+``string`` option. The engine announces them on ``uci``, applies ``setoption``
+to the live bot and passes the values to every bot it creates afterwards.
 """
 
 from __future__ import annotations
@@ -97,6 +103,32 @@ def allocate_time(command: GoCommand, white_to_move: bool) -> float:
     return max(0.001, min(target_ms, maximum_ms) / 1000)
 
 
+def declared_options(bot_class) -> dict[str, tuple[str, object]]:
+    """Return ``{option name: (constructor keyword, default)}`` for a bot class."""
+    mapping = getattr(bot_class, "uci_options", None) or {}
+    parameters = inspect.signature(bot_class).parameters
+    options = {}
+    for name, keyword in mapping.items():
+        parameter = parameters.get(keyword)
+        default = None if parameter is None else parameter.default
+        if isinstance(default, bool) or isinstance(default, str):
+            options[name] = (keyword, default)
+    return options
+
+
+def option_line(name: str, default: object) -> str:
+    if isinstance(default, bool):
+        return f"option name {name} type check default {'true' if default else 'false'}"
+    return f"option name {name} type string default {default or '<empty>'}"
+
+
+def parse_option_value(default: object, raw: str):
+    if isinstance(default, bool):
+        return raw.strip().lower() not in {"false", "0", "off", "no"}
+    value = raw.strip()
+    return "" if value == "<empty>" else value
+
+
 def parse_position(tokens: list[str]) -> chess.Board:
     if not tokens:
         raise ValueError("position requires startpos or fen")
@@ -146,6 +178,8 @@ class UciEngine:
         self.output_lock = threading.Lock()
         self.search_thread: threading.Thread | None = None
         self.search_number = 0
+        self.options = declared_options(self.bot_class)
+        self.option_values: dict[str, object] = {}
         self.bot = self._new_bot()
         self.original_depth = getattr(self.bot, "depth", None)
 
@@ -156,7 +190,19 @@ class UciEngine:
             kwargs["stop_event"] = self.stop_event
         if "use_book" in parameters:
             kwargs["use_book"] = self.own_book
+        kwargs.update(self.option_values)
         return self.bot_class(**kwargs)
+
+    def set_option(self, name: str, raw_value: str) -> bool:
+        """Apply a declared option to the live bot and remember it. False if unknown."""
+        lowered = name.strip().lower()
+        for option_name, (keyword, default) in self.options.items():
+            if option_name.lower() == lowered:
+                value = parse_option_value(default, raw_value)
+                self.option_values[keyword] = value
+                setattr(self.bot, keyword, value)
+                return True
+        return False
 
     def send(self, line: str) -> None:
         with self.output_lock:
@@ -246,6 +292,8 @@ class UciEngine:
             self.send(f"id name Taboun {self.bot_name}")
             self.send("id author saadtlb")
             self.send(f"option name OwnBook type check default {'true' if self.own_book else 'false'}")
+            for option_name, (_, default) in self.options.items():
+                self.send(option_line(option_name, default))
             self.send("uciok")
         elif command == "isready":
             self.send("readyok")
@@ -278,9 +326,11 @@ class UciEngine:
         except ValueError:
             value_index = len(tokens)
         name = " ".join(tokens[name_index:value_index]).strip().lower()
-        value = " ".join(tokens[value_index + 1 :]).strip().lower()
+        value = " ".join(tokens[value_index + 1 :]).strip()
         if name == "ownbook":
-            self.set_own_book(value not in {"false", "0", "off", "no"})
+            self.set_own_book(value.lower() not in {"false", "0", "off", "no"})
+        else:
+            self.set_option(name, value)
 
 
 def run_loop(engine: UciEngine, input_stream: TextIO = sys.stdin) -> None:
