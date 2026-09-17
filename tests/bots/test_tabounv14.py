@@ -22,8 +22,8 @@ EVERY_SWITCH_OFF = {
     "futility_pruning": False,
 }
 
-# Moves chosen by tabounV14 at depth 3 with every switch on and the book off,
-# recorded on 2026-09-16 on the positions of the V12 fixed-depth test. They pin
+# Moves chosen by tabounV14 at depth 3 with the default switches and the book off,
+# recorded on 2026-09-17 on the positions of the V12 fixed-depth test. They pin
 # the search itself: a refactor of tabounv14.py must not change one of them.
 DEPTH_3_MOVES_V14 = [
     ("rnbqk2r/pp3ppp/2p1p3/8/P1pPn3/4PN2/1b3PPP/R2K1BR1 w kq - 0 11", "a1b1"),

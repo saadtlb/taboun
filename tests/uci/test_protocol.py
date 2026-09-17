@@ -71,7 +71,7 @@ class InProcessProtocolTests(unittest.TestCase):
 
         engine.handle("ucinewgame")
         self.assertFalse(engine.bot.null_move)
-        self.assertTrue(engine.bot.pvs)
+        self.assertTrue(engine.bot.late_move_reductions)
         self.assertEqual(engine.bot.syzygy_path, "/Tables/Syzygy")
 
         engine.handle("setoption name SyzygyPath value <empty>")

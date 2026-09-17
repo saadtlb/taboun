@@ -19,8 +19,11 @@ the form in which every technique below is described in the literature:
 
 Every technique has a switch, in the constructor and as a UCI option, so that
 each one can be measured on its own. With every switch off the search plays
-exactly like V13, which the tests check. The transposition table, the
-quiescence search, the time management and the opening book are V12's.
+exactly like V13, which the tests check. Principal variation search is off by
+default: measured at 10+0.1 it cost about 30 Elo, the null windows fail too
+often with this move ordering and every re-search is expensive in Python.
+The transposition table, the quiescence search, the time management and the
+opening book are V12's.
 """
 
 from __future__ import annotations
@@ -484,7 +487,7 @@ class tabounV14(tabounV13):
         killer_moves: bool = True,
         history_heuristic: bool = True,
         null_move: bool = True,
-        pvs: bool = True,
+        pvs: bool = False,
         aspiration_windows: bool = True,
         late_move_reductions: bool = True,
         futility_pruning: bool = True,
