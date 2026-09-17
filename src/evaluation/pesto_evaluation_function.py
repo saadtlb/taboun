@@ -1,4 +1,4 @@
-"""PeSTO evaluation, used by tabounV13.
+"""PeSTO evaluation, used by Taboun0_13.
 
 PeSTO, "Piece-Square Tables Only", is the evaluation of Ronald Friederich's
 engine RofChade, published on the Chess Programming Wiki. Two tables per piece,
@@ -7,7 +7,7 @@ blended by a game phase computed from the remaining material. Nothing else: no
 mobility, no pawn structure, no king safety term.
 
 Like ``evaluate_fast`` this function only scores live positions; the search of
-tabounV12 detects mates and draws itself. Scores are centipawns from White's
+Taboun0_12 detects mates and draws itself. Scores are centipawns from White's
 point of view.
 
 The tables are written as in the source, rank 8 first, so index 0 is a8. A

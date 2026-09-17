@@ -16,9 +16,9 @@ import chess.pgn
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = REPO_ROOT / "data" / "arena" / "runs"
 # The anchor fixes the origin of the relative scale. It must be a frozen bot
-# that scores points against the pool: tabounv1 plays random moves and, at real
+# that scores points against the pool: taboun0_1 plays random moves and, at real
 # time controls, loses every game, which leaves its rating undefined.
-DEFAULT_ANCHOR = "tabounv2"
+DEFAULT_ANCHOR = "taboun0_2"
 DEFAULT_RATING = 1000.0
 DEFAULT_SIMULATIONS = 100_000
 

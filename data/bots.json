@@ -3,102 +3,130 @@
   "repository_url": "https://github.com/saadtlb/taboun",
   "bots": [
     {
-      "id": "tabounv1",
-      "name": "Taboun V1",
+      "id": "taboun0_1",
+      "name": "Taboun 0.1",
+      "lineage": "classical",
+      "version": "0.1",
       "summary": "Chooses a random legal move.",
       "change": "The intentionally simple baseline. It scores no point at real time controls, so it is listed unrated instead of anchoring the scale.",
-      "source_path": "src/bot/tabounv1.py"
+      "source_path": "src/bot/taboun0_1.py"
     },
     {
-      "id": "tabounv2",
-      "name": "Taboun V2",
+      "id": "taboun0_2",
+      "name": "Taboun 0.2",
+      "lineage": "classical",
+      "version": "0.2",
       "summary": "Searches with minimax and evaluates material.",
       "change": "Introduces forward search and material-aware decisions. Fixed at 1000 as the origin of the relative rating scale.",
-      "source_path": "src/bot/tabounv2.py"
+      "source_path": "src/bot/taboun0_2.py"
     },
     {
-      "id": "tabounv3",
-      "name": "Taboun V3",
+      "id": "taboun0_3",
+      "name": "Taboun 0.3",
+      "lineage": "classical",
+      "version": "0.3",
       "summary": "Uses minimax with a simplified positional evaluation.",
       "change": "Adds piece-square knowledge instead of counting material alone.",
-      "source_path": "src/bot/tabounv3.py"
+      "source_path": "src/bot/taboun0_3.py"
     },
     {
-      "id": "tabounv4",
-      "name": "Taboun V4",
+      "id": "taboun0_4",
+      "name": "Taboun 0.4",
+      "lineage": "classical",
+      "version": "0.4",
       "summary": "Searches three plies with alpha-beta pruning.",
-      "change": "Prunes irrelevant branches while preserving the V3 evaluation.",
-      "source_path": "src/bot/tabounv4.py"
+      "change": "Prunes irrelevant branches while preserving the 0.3 evaluation.",
+      "source_path": "src/bot/taboun0_4.py"
     },
     {
-      "id": "tabounv5",
-      "name": "Taboun V5",
+      "id": "taboun0_5",
+      "name": "Taboun 0.5",
+      "lineage": "classical",
+      "version": "0.5",
       "summary": "Orders captures and checks before quiet moves.",
       "change": "Makes alpha-beta pruning more effective through move ordering.",
-      "source_path": "src/bot/tabounv5.py"
+      "source_path": "src/bot/taboun0_5.py"
     },
     {
-      "id": "tabounv6",
-      "name": "Taboun V6",
+      "id": "taboun0_6",
+      "name": "Taboun 0.6",
+      "lineage": "classical",
+      "version": "0.6",
       "summary": "Extends tactical capture sequences with quiescence search.",
       "change": "Reduces horizon mistakes in volatile positions.",
-      "source_path": "src/bot/tabounv6.py"
+      "source_path": "src/bot/taboun0_6.py"
     },
     {
-      "id": "tabounv7",
-      "name": "Taboun V7",
+      "id": "taboun0_7",
+      "name": "Taboun 0.7",
+      "lineage": "classical",
+      "version": "0.7",
       "summary": "Caches repeated positions in a transposition table.",
-      "change": "Avoids recalculating positions already visited by V6.",
-      "source_path": "src/bot/tabounv7.py"
+      "change": "Avoids recalculating positions already visited by 0.6.",
+      "source_path": "src/bot/taboun0_7.py"
     },
     {
-      "id": "tabounv8",
-      "name": "Taboun V8",
+      "id": "taboun0_8",
+      "name": "Taboun 0.8",
+      "lineage": "classical",
+      "version": "0.8",
       "summary": "Combines iterative deepening with stronger move ordering.",
       "change": "Prioritizes promotions, captures, checks and the previous best move.",
-      "source_path": "src/bot/tabounv8.py"
+      "source_path": "src/bot/taboun0_8.py"
     },
     {
-      "id": "tabounv9",
-      "name": "Taboun V9",
+      "id": "taboun0_9",
+      "name": "Taboun 0.9",
+      "lineage": "classical",
+      "version": "0.9",
       "summary": "Evaluates mobility, pawn structure, king safety and development.",
-      "change": "Adds a broader positional model to the V8 search.",
-      "source_path": "src/bot/tabounv9.py"
+      "change": "Adds a broader positional model to the 0.8 search.",
+      "source_path": "src/bot/taboun0_9.py"
     },
     {
-      "id": "tabounv10",
-      "name": "Taboun V10",
+      "id": "taboun0_10",
+      "name": "Taboun 0.10",
+      "lineage": "classical",
+      "version": "0.10",
       "summary": "Manages a move deadline and bounds quiescence search.",
       "change": "Returns the last completed depth instead of overrunning its clock.",
-      "source_path": "src/bot/tabounv10.py"
+      "source_path": "src/bot/taboun0_10.py"
     },
     {
-      "id": "tabounv11",
-      "name": "Taboun V11",
-      "summary": "Uses a Polyglot opening book before the V10 search.",
+      "id": "taboun0_11",
+      "name": "Taboun 0.11",
+      "lineage": "classical",
+      "version": "0.11",
+      "summary": "Uses a Polyglot opening book before the 0.10 search.",
       "change": "Adds varied, established opening play; the book is disabled in the arena.",
-      "source_path": "src/bot/tabounv11.py"
+      "source_path": "src/bot/taboun0_11.py"
     },
     {
-      "id": "tabounv12",
-      "name": "Taboun V12",
+      "id": "taboun0_12",
+      "name": "Taboun 0.12",
+      "lineage": "classical",
+      "version": "0.12",
       "summary": "Scores mate distance and stores best moves in its search cache.",
       "change": "Prefers faster mates and improves transposition-table move ordering.",
-      "source_path": "src/bot/tabounv12.py"
+      "source_path": "src/bot/taboun0_12.py"
     },
     {
-      "id": "tabounv13",
-      "name": "Taboun V13",
-      "summary": "Runs V12's search on PeSTO's tapered piece-square tables.",
+      "id": "taboun0_13",
+      "name": "Taboun 0.13",
+      "lineage": "classical",
+      "version": "0.13",
+      "summary": "Runs 0.12's search on PeSTO's tapered piece-square tables.",
       "change": "Replaces the hand-written evaluation by two tuned tables per piece, blended by game phase. Cheaper leaves, deeper search.",
-      "source_path": "src/bot/tabounv13.py"
+      "source_path": "src/bot/taboun0_13.py"
     },
     {
-      "id": "tabounv14",
-      "name": "Taboun V14",
+      "id": "taboun0_14",
+      "name": "Taboun 0.14",
+      "lineage": "classical",
+      "version": "0.14",
       "summary": "Searches with the classic pruning and ordering techniques, each behind a switch.",
-      "change": "Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases on the V13 evaluation. Every technique can be switched off to measure it.",
-      "source_path": "src/bot/tabounv14.py"
+      "change": "Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases on the 0.13 evaluation. Every technique can be switched off to measure it.",
+      "source_path": "src/bot/taboun0_14.py"
     }
   ]
 }

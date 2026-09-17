@@ -4,7 +4,7 @@ from typing import Optional
 
 import chess
 
-from src.bot import BOT_REGISTRY
+from src.bot import BOT_REGISTRY, display_name
 from src.game.pgn import load_board_from_user_choice
 from src.game.runner import run_bot_vs_bot, run_human_vs_bot
 
@@ -16,7 +16,7 @@ def select_bot(prompt: str = "Choose the bot"):
     while True:
         print("Available bots")
         for index, (name, _) in enumerate(bots, start=1):
-            print(f"  {index}) {name}")
+            print(f"  {index}) {name}  {display_name(name)}")
 
         choice = input(f"{prompt} (name or number) > ").strip().lower()
         if choice.isdigit():

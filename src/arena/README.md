@@ -26,12 +26,12 @@ with the repository as working directory.
   internal books disabled.
 - A tournament refuses to start from a dirty worktree, because the manifest
   records the commit that played.
-- Ratings are relative to this pool: `tabounv2` is fixed at 1000 as the
+- Ratings are relative to this pool: `taboun0_2` is fixed at 1000 as the
   origin, and the 95% margins from Ordo's simulations are published with them.
   `--anchor` changes the origin; the choice is recorded in `ranking.json`.
 - A bot without a single point has an undefined rating. `ranking.py` lists it
   under `unrated`, removes its games from the fit, and repeats until every
-  rated bot has scored. `tabounv1` ends up there at real time controls.
+  rated bot has scored. `taboun0_1` ends up there at real time controls.
 - No adjudication by score: the UCI `info score` is a static evaluation, not
   a search result.
 - A published run is immutable. Rerun under a new ID instead of editing.
@@ -62,7 +62,7 @@ every participant of the latest published run, new bots also play each other,
 and the run inherits the published games:
 
 ```bash
-python3 -m src.arena.run --official --new tabounv14 \
+python3 -m src.arena.run --official --new taboun0_14 \
   --fastchess ~/.local/bin/fastchess --ordo ~/.local/bin/ordo \
   --python /path/to/venv/bin/python
 ```
@@ -123,7 +123,7 @@ A new version first plays the previous accepted version under identical
 conditions and paired colors:
 
 ```bash
-python3 -m src.arena.run_sprt tabounv14 tabounv13 \
+python3 -m src.arena.run_sprt taboun0_14 taboun0_13 \
   --fastchess ~/.local/bin/fastchess --python /path/to/venv/bin/python
 ```
 
@@ -134,9 +134,9 @@ these conditions, not permission to skip the publication of a run.
 
 One technique can be measured alone by playing a bot against itself with a
 UCI option switched off on one side. The engines are then named after their
-role, `tabounv14-candidate` and `tabounv14-baseline`:
+role, `taboun0_14-candidate` and `taboun0_14-baseline`:
 
 ```bash
-python3 -m src.arena.run_sprt tabounv14 tabounv14 --baseline-option NullMove=false \
+python3 -m src.arena.run_sprt taboun0_14 taboun0_14 --baseline-option NullMove=false \
   --tc 10+0.1 --fastchess ~/.local/bin/fastchess --python /path/to/venv/bin/python
 ```

@@ -6,12 +6,14 @@ from src.bot.time_control import SearchDeadline, SearchTimeout, check_time, make
 from src.evaluation.simplified_evaluation_function import evaluate_simplified
 
 
-class tabounV5:
-    """Alpha-beta bot with simple move ordering and simplified evaluation."""
+class Taboun0_6:
+    """Alpha-beta bot with simplified evaluation and quiescence search."""
+
+    lineage = "classical"
 
     def __init__(
         self,
-        depth: int = 3,
+        depth: int = 2,
         time_limit: float | None = None,
         stop_event: Event | None = None,
     ) -> None:
@@ -20,7 +22,7 @@ class tabounV5:
         self.stop_event = stop_event
 
     def choose_move(self, board: chess.Board) -> chess.Move:
-        legal_moves = order_moves(board)
+        legal_moves = list(board.legal_moves)
         if not legal_moves:
             raise ValueError("No legal moves available.")
 
@@ -52,7 +54,7 @@ def search_root(
     alpha = -float("inf")
     beta = float("inf")
 
-    for move in order_moves(board):
+    for move in list(board.legal_moves):
         check_time(deadline)
         board.push(move)
         try:
@@ -81,11 +83,11 @@ def alphabeta(
 ) -> int:
     check_time(deadline)
     if depth == 0 or board.is_game_over():
-        return evaluate_simplified(board)
+        return quiescence(board, alpha, beta, deadline)
 
-    legal_moves = order_moves(board)
+    legal_moves = list(board.legal_moves)
     if not legal_moves:
-        return evaluate_simplified(board)
+        return quiescence(board, alpha, beta, deadline)
 
     if board.turn == chess.WHITE:
         best_score = -float("inf")
@@ -119,17 +121,44 @@ def alphabeta(
     return best_score
 
 
-def order_moves(board: chess.Board) -> list[chess.Move]:
-    captures = []
-    checks = []
-    quiet = []
+def quiescence(
+    board: chess.Board,
+    alpha: float,
+    beta: float,
+    deadline: SearchDeadline | None = None,
+) -> int:
+    check_time(deadline)
+    # Evaluate only "quiet" positions by extending capture sequences.
+    stand_pat = evaluate_simplified(board)
+
+    if board.turn == chess.WHITE:
+        if stand_pat >= beta:
+            return stand_pat
+        alpha = max(alpha, stand_pat)
+    else:
+        if stand_pat <= alpha:
+            return stand_pat
+        beta = min(beta, stand_pat)
 
     for move in board.legal_moves:
-        if board.is_capture(move):
-            captures.append(move)
-        elif board.gives_check(move):
-            checks.append(move)
-        else:
-            quiet.append(move)
+        check_time(deadline)
+        if not board.is_capture(move):
+            continue
+        board.push(move)
+        try:
+            score = quiescence(board, alpha, beta, deadline)
+        finally:
+            board.pop()
 
-    return captures + checks + quiet
+        if board.turn == chess.WHITE:
+            if score > alpha:
+                alpha = score
+            if alpha >= beta:
+                break
+        else:
+            if score < beta:
+                beta = score
+            if beta <= alpha:
+                break
+
+    return alpha if board.turn == chess.WHITE else beta

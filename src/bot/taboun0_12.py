@@ -1,6 +1,6 @@
-"""tabounV12: tabounV11 with the phase 0 correctness and speed fixes.
+"""Taboun0_12: Taboun0_11 with the phase 0 correctness and speed fixes.
 
-Differences with tabounV11:
+Differences with Taboun0_11:
 - mate scores carry their distance to mate, so the search prefers a mate in 1
   over a mate in 7 and actually converts won endgames,
 - terminal positions are detected in the search rather than in the evaluation,
@@ -43,7 +43,7 @@ CAPTURE_BASE = 800_000
 
 # The clock is read every few nodes rather than at every node. 32 nodes take
 # about 1 ms in CPython, so the search stops within 1 ms of its deadline. The
-# historical value of 1024 made V12 overshoot every budget by about 30 ms,
+# historical value of 1024 made 0.12 overshoot every budget by about 30 ms,
 # which lost games on time in bullet tournaments.
 NODES_PER_TIME_CHECK = 32
 
@@ -73,11 +73,13 @@ class SearchContext:
         self.table[key] = (depth, score_to_table(score, ply), flag, move)
 
 
-class tabounV12:
-    """V11 plus distance-to-mate scoring, a move-storing TT, and cheaper ordering."""
+class Taboun0_12:
+    """0.11 plus distance-to-mate scoring, a move-storing TT, and cheaper ordering."""
+
+    lineage = "classical"
 
     # The static evaluation used at quiescence leaves. Later versions keep this
-    # search and swap the evaluation: tabounV13 plugs PeSTO in here.
+    # search and swap the evaluation: Taboun0_13 plugs PeSTO in here.
     evaluate = staticmethod(evaluate_fast)
 
     def __init__(

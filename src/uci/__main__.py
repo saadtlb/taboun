@@ -1,4 +1,4 @@
-"""Command line entry point: ``python -m src.uci tabounv12 [--no-book]``."""
+"""Command line entry point: ``python -m src.uci taboun0_12 [--no-book]``."""
 
 from __future__ import annotations
 

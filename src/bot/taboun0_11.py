@@ -2,12 +2,14 @@ from threading import Event
 
 import chess
 
-from src.bot.tabounv10 import tabounV10
+from src.bot.taboun0_10 import Taboun0_10
 from src.opening.book import choose_book_move
 
 
-class tabounV11(tabounV10):
-    """V10 with a Komodo Polyglot opening book."""
+class Taboun0_11(Taboun0_10):
+    """0.10 with a Komodo Polyglot opening book."""
+
+    lineage = "classical"
 
     def __init__(
         self,

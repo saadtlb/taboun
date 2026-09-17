@@ -23,7 +23,7 @@ from typing import TextIO
 
 import chess
 
-from src.bot import BOT_REGISTRY
+from src.bot import BOT_REGISTRY, display_name
 from src.uci.score import score_after_move
 
 
@@ -289,7 +289,7 @@ class UciEngine:
         args = tokens[1:]
 
         if command == "uci":
-            self.send(f"id name Taboun {self.bot_name}")
+            self.send(f"id name {display_name(self.bot_name)}")
             self.send("id author saadtlb")
             self.send(f"option name OwnBook type check default {'true' if self.own_book else 'false'}")
             for option_name, (_, default) in self.options.items():

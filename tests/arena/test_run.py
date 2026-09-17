@@ -11,7 +11,7 @@ from src.arena.run_tournament import DEFAULT_OPENINGS, GAUNTLET, BaseRun, Tourna
 
 
 def plan(base: BaseRun | None = None) -> Plan:
-    names = ("tabounv14", "tabounv1", "tabounv2") if base else ("tabounv1", "tabounv2")
+    names = ("taboun0_14", "taboun0_1", "taboun0_2") if base else ("taboun0_1", "taboun0_2")
     config = TournamentConfig(
         bot_names=names,
         openings_path=DEFAULT_OPENINGS,
@@ -32,7 +32,7 @@ def plan(base: BaseRun | None = None) -> Plan:
         base=base,
         fastchess=Path("/usr/local/bin/fastchess"),
         ordo=Path("/usr/local/bin/ordo"),
-        anchor="tabounv2",
+        anchor="taboun0_2",
         anchor_rating=1000.0,
         commit="0123456789abcdef",
     )
@@ -68,7 +68,7 @@ class ExecuteTests(unittest.TestCase):
     def run_pipeline(self, play_step, rank_step=None, publish_step=None):
         def rank(run_dir, ordo, *, anchor, anchor_rating):
             self.calls.append("rank")
-            self.assertEqual(anchor, "tabounv2")
+            self.assertEqual(anchor, "taboun0_2")
 
         def publish(run_id, data_root, bots_path):
             self.calls.append("publish")
@@ -124,7 +124,7 @@ class ExecuteTests(unittest.TestCase):
         text = describe(plan())
         self.assertIn("round robin", text)
         self.assertIn("4 games", text)
-        base = BaseRun("arena-0", Path("/nowhere"), {"publication": {"total_games": 300}}, ("tabounv1", "tabounv2"))
+        base = BaseRun("arena-0", Path("/nowhere"), {"publication": {"total_games": 300}}, ("taboun0_1", "taboun0_2"))
         text = describe(plan(base))
         self.assertIn("gauntlet of 1 new bot", text)
         self.assertIn("inherits 300 games from arena-0", text)

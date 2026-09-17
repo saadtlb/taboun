@@ -1,9 +1,9 @@
-"""Evaluation for tabounV12.
+"""Evaluation for Taboun0_12.
 
 Unlike `evaluate_simplified` and `evaluate_improved`, this function never scores
 mate, stalemate or draws. Detecting them here is both slow and wrong: the
 evaluation cannot see the search depth, so every mate scores the same and the
-engine has no reason to prefer a mate in 1 over a mate in 7. tabounV12 detects
+engine has no reason to prefer a mate in 1 over a mate in 7. Taboun0_12 detects
 terminal positions in the search, where `ply` is known.
 
 Callers must therefore only pass positions that are not game over.

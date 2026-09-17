@@ -175,8 +175,8 @@ def run_and_capture(command: list[str], output_path: Path) -> tuple[int, list[st
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("candidate", help="New bot under test, for example tabounv14.")
-    parser.add_argument("baseline", help="Previous accepted bot, for example tabounv13. May be the candidate itself with other options.")
+    parser.add_argument("candidate", help="New bot under test, for example taboun0_14.")
+    parser.add_argument("baseline", help="Previous accepted bot, for example taboun0_13. May be the candidate itself with other options.")
     parser.add_argument("--fastchess", type=Path)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
     parser.add_argument("--openings", type=Path, default=DEFAULT_OPENINGS)

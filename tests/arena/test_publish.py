@@ -9,16 +9,16 @@ from src.arena.publish import publish_run, sha256_file, validate_ranking
 
 
 PGN = '''[Event "Castling"]
-[White "tabounv1"]
-[Black "tabounv2"]
+[White "taboun0_1"]
+[Black "taboun0_2"]
 [Result "1-0"]
 [Termination "adjudication"]
 
 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. O-O 1-0
 
 [Event "En passant"]
-[White "tabounv2"]
-[Black "tabounv1"]
+[White "taboun0_2"]
+[Black "taboun0_1"]
 [Result "1-0"]
 [Termination "adjudication"]
 
@@ -27,8 +27,8 @@ PGN = '''[Event "Castling"]
 [Event "Promotion"]
 [SetUp "1"]
 [FEN "7k/P7/8/8/8/8/8/7K w - - 0 1"]
-[White "tabounv1"]
-[Black "tabounv2"]
+[White "taboun0_1"]
+[Black "taboun0_2"]
 [Result "1/2-1/2"]
 [Termination "adjudication"]
 
@@ -59,7 +59,7 @@ class PublishTests(unittest.TestCase):
                     "draws": 1,
                     "losses": 1,
                 }
-                for bot in ("tabounv1", "tabounv2")
+                for bot in ("taboun0_1", "taboun0_2")
             ]
             (run_dir / "ranking.json").write_text(
                 json.dumps(
@@ -72,13 +72,13 @@ class PublishTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            (run_dir / "ranking.csv").write_text("bot,played\ntabounv1,3\n", encoding="utf-8")
+            (run_dir / "ranking.csv").write_text("bot,played\ntaboun0_1,3\n", encoding="utf-8")
             bots_path = Path(directory) / "bots.json"
             bots_path.write_text(
                 json.dumps(
                     {
                         "schema_version": 1,
-                        "bots": [{"id": "tabounv1"}, {"id": "tabounv2"}, {"id": "tabounv3"}],
+                        "bots": [{"id": "taboun0_1"}, {"id": "taboun0_2"}, {"id": "taboun0_3"}],
                     }
                 ),
                 encoding="utf-8",
@@ -100,19 +100,19 @@ class PublishTests(unittest.TestCase):
             )
             # Only the bots that played are described in the bundle, in file order.
             published_bots = json.loads((run_dir / "bots.json").read_text())["bots"]
-            self.assertEqual([bot["id"] for bot in published_bots], ["tabounv1", "tabounv2"])
+            self.assertEqual([bot["id"] for bot in published_bots], ["taboun0_1", "taboun0_2"])
             with self.assertRaisesRegex(ValueError, "immutable"):
                 publish_run("test-run", root, bots_path)
 
     def test_validate_ranking_accepts_unrated_bots(self) -> None:
         index = {"total_games": 3}
-        participants = {"tabounv1", "tabounv2", "tabounv3"}
+        participants = {"taboun0_1", "taboun0_2", "taboun0_3"}
         rows = [
-            {"bot": "tabounv2", "played": 2, "wins": 1, "draws": 1, "losses": 0},
-            {"bot": "tabounv3", "played": 2, "wins": 0, "draws": 1, "losses": 1},
+            {"bot": "taboun0_2", "played": 2, "wins": 1, "draws": 1, "losses": 0},
+            {"bot": "taboun0_3", "played": 2, "wins": 0, "draws": 1, "losses": 1},
         ]
         unrated = [
-            {"bot": "tabounv1", "points": 0.0, "played": 2, "wins": 0, "draws": 0, "losses": 2}
+            {"bot": "taboun0_1", "points": 0.0, "played": 2, "wins": 0, "draws": 0, "losses": 2}
         ]
         ranking = {"schema_version": 1, "total_games": 3, "rows": rows, "unrated": unrated}
 
@@ -122,9 +122,9 @@ class PublishTests(unittest.TestCase):
             scored = {**ranking, "unrated": [{**unrated[0], "draws": 1}]}
             validate_ranking(scored, index, participants)
         with self.assertRaisesRegex(ValueError, "participants differ"):
-            validate_ranking(ranking, index, {"tabounv2", "tabounv3"})
+            validate_ranking(ranking, index, {"taboun0_2", "taboun0_3"})
         with self.assertRaisesRegex(ValueError, "both rated and unrated"):
-            twice = {**ranking, "unrated": [{**unrated[0], "bot": "tabounv2"}]}
+            twice = {**ranking, "unrated": [{**unrated[0], "bot": "taboun0_2"}]}
             validate_ranking(twice, index, participants)
 
     def test_latest_is_not_written_when_validation_fails(self) -> None:

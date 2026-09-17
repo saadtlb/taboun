@@ -10,3 +10,7 @@ data/arena/latest.json
 data/arena/runner-state.json
 data/arena/runner-logs/
 data/syzygy/
+data/weights/
+data/training/
+*.nnue
+*.pt

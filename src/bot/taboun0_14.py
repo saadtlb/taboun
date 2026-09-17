@@ -1,4 +1,4 @@
-"""tabounV14: the PeSTO evaluation of V13 under a new search with the classic
+"""Taboun0_14: the PeSTO evaluation of 0.13 under a new search with the classic
 pruning and ordering techniques of modern engines.
 
 The search is written as a negamax, one branch for the side to move, which is
@@ -19,11 +19,11 @@ the form in which every technique below is described in the literature:
 
 Every technique has a switch, in the constructor and as a UCI option, so that
 each one can be measured on its own. With every switch off the search plays
-exactly like V13, which the tests check. Principal variation search is off by
+exactly like 0.13, which the tests check. Principal variation search is off by
 default: measured at 10+0.1 it cost about 30 Elo, the null windows fail too
 often with this move ordering and every re-search is expensive in Python.
 The transposition table, the quiescence search, the time management and the
-opening book are V12's.
+opening book are 0.12's.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from threading import Event
 import chess
 import chess.syzygy
 
-from src.bot.tabounv12 import (
+from src.bot.taboun0_12 import (
     CAPTURE_BASE,
     EXACT,
     LOWER_BOUND,
@@ -50,7 +50,7 @@ from src.bot.tabounv12 import (
     score_from_table,
     score_to_table,
 )
-from src.bot.tabounv13 import tabounV13
+from src.bot.taboun0_13 import Taboun0_13
 from src.bot.time_control import SearchDeadline, SearchTimeout, check_time, make_deadline
 from src.opening.book import choose_book_move
 
@@ -462,8 +462,10 @@ def tablebase_root_move(
     return ranked[0][1]
 
 
-class tabounV14(tabounV13):
-    """V13's evaluation under a negamax with every classic technique switchable."""
+class Taboun0_14(Taboun0_13):
+    """0.13's evaluation under a negamax with every classic technique switchable."""
+
+    lineage = "classical"
 
     uci_options = {
         "KillerMoves": "killer_moves",

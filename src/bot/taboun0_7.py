@@ -1,13 +1,16 @@
 from threading import Event
 
 import chess
+import chess.polyglot
 
 from src.bot.time_control import SearchDeadline, SearchTimeout, check_time, make_deadline
 from src.evaluation.simplified_evaluation_function import evaluate_simplified
 
 
-class tabounV6:
-    """Alpha-beta bot with simplified evaluation and quiescence search."""
+class Taboun0_7:
+    """Alpha-beta bot with simplified evaluation, quiescence, and transposition table."""
+
+    lineage = "classical"
 
     def __init__(
         self,
@@ -18,6 +21,7 @@ class tabounV6:
         self.depth = depth
         self.time_limit = time_limit
         self.stop_event = stop_event
+        self.transposition_table: dict[int, tuple[int, int, str]] = {}
 
     def choose_move(self, board: chess.Board) -> chess.Move:
         legal_moves = list(board.legal_moves)
@@ -28,11 +32,17 @@ class tabounV6:
         deadline = make_deadline(self.time_limit, self.stop_event)
 
         if deadline is None:
-            return search_root(board, self.depth, best_move, None)
+            return search_root(board, self.depth, best_move, None, self.transposition_table)
 
         for current_depth in range(1, self.depth + 1):
             try:
-                best_move = search_root(board, current_depth, best_move, deadline)
+                best_move = search_root(
+                    board,
+                    current_depth,
+                    best_move,
+                    deadline,
+                    self.transposition_table,
+                )
             except SearchTimeout:
                 break
 
@@ -44,6 +54,7 @@ def search_root(
     depth: int,
     previous_best_move: chess.Move,
     deadline: SearchDeadline | None,
+    table: dict[int, tuple[int, int, str]],
 ) -> chess.Move:
     check_time(deadline)
     is_white_to_play = board.turn == chess.WHITE
@@ -56,7 +67,7 @@ def search_root(
         check_time(deadline)
         board.push(move)
         try:
-            score = alphabeta(board, depth - 1, alpha, beta, deadline)
+            score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
         finally:
             board.pop()
 
@@ -77,9 +88,24 @@ def alphabeta(
     depth: int,
     alpha: float,
     beta: float,
+    table: dict[int, tuple[int, int, str]],
     deadline: SearchDeadline | None = None,
 ) -> int:
     check_time(deadline)
+    alpha_original = alpha
+    beta_original = beta
+
+    key = chess.polyglot.zobrist_hash(board)
+    if key in table:
+        stored_depth, stored_score, stored_flag = table[key]
+        if stored_depth >= depth:
+            if stored_flag == "exact":
+                return stored_score
+            if stored_flag == "alpha" and stored_score <= alpha:
+                return stored_score
+            if stored_flag == "beta" and stored_score >= beta:
+                return stored_score
+
     if depth == 0 or board.is_game_over():
         return quiescence(board, alpha, beta, deadline)
 
@@ -93,7 +119,7 @@ def alphabeta(
             check_time(deadline)
             board.push(move)
             try:
-                score = alphabeta(board, depth - 1, alpha, beta, deadline)
+                score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
             finally:
                 board.pop()
             if score > best_score:
@@ -101,21 +127,28 @@ def alphabeta(
             alpha = max(alpha, best_score)
             if alpha >= beta:
                 break
-        return best_score
+    else:
+        best_score = float("inf")
+        for move in legal_moves:
+            check_time(deadline)
+            board.push(move)
+            try:
+                score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
+            finally:
+                board.pop()
+            if score < best_score:
+                best_score = score
+            beta = min(beta, best_score)
+            if beta <= alpha:
+                break
 
-    best_score = float("inf")
-    for move in legal_moves:
-        check_time(deadline)
-        board.push(move)
-        try:
-            score = alphabeta(board, depth - 1, alpha, beta, deadline)
-        finally:
-            board.pop()
-        if score < best_score:
-            best_score = score
-        beta = min(beta, best_score)
-        if beta <= alpha:
-            break
+    if best_score <= alpha_original:
+        table[key] = (depth, int(best_score), "alpha")
+    elif best_score >= beta_original:
+        table[key] = (depth, int(best_score), "beta")
+    else:
+        table[key] = (depth, int(best_score), "exact")
+
     return best_score
 
 

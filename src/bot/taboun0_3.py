@@ -6,12 +6,14 @@ from src.bot.time_control import SearchDeadline, SearchTimeout, check_time, make
 from src.evaluation.simplified_evaluation_function import evaluate_simplified
 
 
-class tabounV4:
-    """Alpha-beta bot with simplified evaluation"""
+class Taboun0_3:
+    """Minimax bot using a simplified evaluation (material + piece-square tables)."""
+
+    lineage = "classical"
 
     def __init__(
         self,
-        depth: int = 3,
+        depth: int = 2,
         time_limit: float | None = None,
         stop_event: Event | None = None,
     ) -> None:
@@ -49,36 +51,26 @@ def search_root(
     is_white_to_play = board.turn == chess.WHITE
     best_score = -float("inf") if is_white_to_play else float("inf")
     best_move = previous_best_move
-    alpha = -float("inf")
-    beta = float("inf")
 
     for move in list(board.legal_moves):
         check_time(deadline)
         board.push(move)
         try:
-            score = alphabeta(board, depth - 1, alpha, beta, deadline)
+            score = minimax(board, depth - 1, deadline)
         finally:
             board.pop()
 
         if is_white_to_play and score > best_score:
             best_score = score
             best_move = move
-            alpha = max(alpha, best_score)
         elif not is_white_to_play and score < best_score:
             best_score = score
             best_move = move
-            beta = min(beta, best_score)
 
     return best_move
 
 
-def alphabeta(
-    board: chess.Board,
-    depth: int,
-    alpha: float,
-    beta: float,
-    deadline: SearchDeadline | None = None,
-) -> int:
+def minimax(board: chess.Board, depth: int, deadline: SearchDeadline | None = None) -> int:
     check_time(deadline)
     if depth == 0 or board.is_game_over():
         return evaluate_simplified(board)
@@ -87,20 +79,19 @@ def alphabeta(
     if not legal_moves:
         return evaluate_simplified(board)
 
-    if board.turn == chess.WHITE:
+    is_white_to_play = board.turn == chess.WHITE
+
+    if is_white_to_play:
         best_score = -float("inf")
         for move in legal_moves:
             check_time(deadline)
             board.push(move)
             try:
-                score = alphabeta(board, depth - 1, alpha, beta, deadline)
+                score = minimax(board, depth - 1, deadline)
             finally:
                 board.pop()
             if score > best_score:
                 best_score = score
-            alpha = max(alpha, best_score)
-            if alpha >= beta:
-                break
         return best_score
 
     best_score = float("inf")
@@ -108,12 +99,9 @@ def alphabeta(
         check_time(deadline)
         board.push(move)
         try:
-            score = alphabeta(board, depth - 1, alpha, beta, deadline)
+            score = minimax(board, depth - 1, deadline)
         finally:
             board.pop()
         if score < best_score:
             best_score = score
-        beta = min(beta, best_score)
-        if beta <= alpha:
-            break
     return best_score

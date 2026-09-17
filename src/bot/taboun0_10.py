@@ -7,17 +7,21 @@ from src.bot.time_control import SearchDeadline, SearchTimeout, check_time, make
 from src.evaluation.improved_evaluation_function import evaluate_improved
 
 
-class tabounV9:
-    """V8 search with an improved positional evaluation."""
+class Taboun0_10:
+    """0.9 with time management and a limited quiescence search."""
+
+    lineage = "classical"
 
     def __init__(
         self,
-        depth: int = 2,
-        time_limit: float | None = None,
+        depth: int = 4,
+        time_limit: float = 1.0,
+        quiescence_depth: int = 4,
         stop_event: Event | None = None,
     ) -> None:
         self.depth = depth
         self.time_limit = time_limit
+        self.quiescence_depth = quiescence_depth
         self.stop_event = stop_event
         self.transposition_table: dict[int, tuple[int, int, str]] = {}
 
@@ -28,6 +32,7 @@ class tabounV9:
 
         best_move = legal_moves[0]
         deadline = make_deadline(self.time_limit, self.stop_event)
+        assert deadline is not None
 
         for current_depth in range(1, self.depth + 1):
             try:
@@ -36,6 +41,7 @@ class tabounV9:
                     current_depth,
                     best_move,
                     deadline,
+                    self.quiescence_depth,
                     self.transposition_table,
                 )
             except SearchTimeout:
@@ -48,12 +54,19 @@ def search_root(
     board: chess.Board,
     depth: int,
     previous_best_move: chess.Move,
-    deadline: SearchDeadline | None,
+    deadline: SearchDeadline,
+    quiescence_depth: int,
     table: dict[int, tuple[int, int, str]],
 ) -> chess.Move:
     check_time(deadline)
+
     is_white_to_play = board.turn == chess.WHITE
-    best_score = -float("inf") if is_white_to_play else float("inf")
+
+    if is_white_to_play:
+        best_score = -float("inf")
+    else:
+        best_score = float("inf")
+
     alpha = -float("inf")
     beta = float("inf")
     best_move = previous_best_move
@@ -62,7 +75,7 @@ def search_root(
         check_time(deadline)
         board.push(move)
         try:
-            score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
+            score = alphabeta(board, depth - 1, alpha, beta, table, deadline, quiescence_depth)
         finally:
             board.pop()
 
@@ -84,9 +97,11 @@ def alphabeta(
     alpha: float,
     beta: float,
     table: dict[int, tuple[int, int, str]],
-    deadline: SearchDeadline | None = None,
+    deadline: SearchDeadline,
+    quiescence_depth: int,
 ) -> int:
     check_time(deadline)
+
     alpha_original = alpha
     beta_original = beta
 
@@ -102,11 +117,11 @@ def alphabeta(
                 return stored_score
 
     if depth == 0 or board.is_game_over():
-        return quiescence(board, alpha, beta, deadline)
+        return quiescence(board, alpha, beta, deadline, quiescence_depth, 0)
 
     legal_moves = order_moves(board)
     if not legal_moves:
-        return quiescence(board, alpha, beta, deadline)
+        return quiescence(board, alpha, beta, deadline, quiescence_depth, 0)
 
     if board.turn == chess.WHITE:
         best_score = -float("inf")
@@ -114,7 +129,7 @@ def alphabeta(
             check_time(deadline)
             board.push(move)
             try:
-                score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
+                score = alphabeta(board, depth - 1, alpha, beta, table, deadline, quiescence_depth)
             finally:
                 board.pop()
             if score > best_score:
@@ -128,7 +143,7 @@ def alphabeta(
             check_time(deadline)
             board.push(move)
             try:
-                score = alphabeta(board, depth - 1, alpha, beta, table, deadline)
+                score = alphabeta(board, depth - 1, alpha, beta, table, deadline, quiescence_depth)
             finally:
                 board.pop()
             if score < best_score:
@@ -151,11 +166,15 @@ def quiescence(
     board: chess.Board,
     alpha: float,
     beta: float,
-    deadline: SearchDeadline | None = None,
+    deadline: SearchDeadline,
+    max_depth: int,
+    current_depth: int,
 ) -> int:
     check_time(deadline)
-    # Evaluate only "quiet" positions by extending capture sequences.
+
     stand_pat = evaluate_improved(board)
+    if current_depth >= max_depth or board.is_game_over():
+        return stand_pat
 
     if board.turn == chess.WHITE:
         if stand_pat >= beta:
@@ -167,12 +186,12 @@ def quiescence(
         beta = min(beta, stand_pat)
 
     for move in order_moves(board):
-        check_time(deadline)
         if not board.is_capture(move):
             continue
+        check_time(deadline)
         board.push(move)
         try:
-            score = quiescence(board, alpha, beta, deadline)
+            score = quiescence(board, alpha, beta, deadline, max_depth, current_depth + 1)
         finally:
             board.pop()
 

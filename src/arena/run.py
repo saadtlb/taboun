@@ -1,7 +1,7 @@
 """Play, rank and publish one arena run with a single command.
 
     python -m src.arena.run --official                 # every bot, round robin
-    python -m src.arena.run --official --new tabounv14  # the new bot against the
+    python -m src.arena.run --official --new taboun0_14  # the new bot against the
                                                         # published pool, games inherited
 
 The command runs in the foreground. It writes ``data/arena/runner-state.json``

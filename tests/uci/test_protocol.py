@@ -46,18 +46,19 @@ class ParsingTests(unittest.TestCase):
 class InProcessProtocolTests(unittest.TestCase):
     def test_handshake_and_book_option(self) -> None:
         output = io.StringIO()
-        engine = UciEngine("tabounv11", output=output)
+        engine = UciEngine("taboun0_11", output=output)
         self.assertTrue(engine.handle("uci"))
         engine.handle("setoption name OwnBook value false")
         engine.handle("isready")
         self.assertFalse(engine.bot.use_book)
+        self.assertIn("id name Taboun 0.11\n", output.getvalue())
         self.assertIn("uciok", output.getvalue())
         self.assertIn("readyok", output.getvalue())
         self.assertNotIn("type string", output.getvalue())
 
     def test_declared_options_are_announced_applied_and_kept(self) -> None:
         output = io.StringIO()
-        engine = UciEngine("tabounv14", output=output)
+        engine = UciEngine("taboun0_14", output=output)
         engine.handle("uci")
         announced = output.getvalue()
         self.assertIn("option name NullMove type check default true", announced)
@@ -122,7 +123,7 @@ class SubprocessProtocolTests(unittest.TestCase):
                 stream.close()
 
     def test_search_returns_legal_move(self) -> None:
-        process = self.start_engine("tabounv4")
+        process = self.start_engine("taboun0_4")
         try:
             self.send(process, "uci")
             self.read_until(process, "uciok")
@@ -140,7 +141,7 @@ class SubprocessProtocolTests(unittest.TestCase):
             self.stop_engine(process)
 
     def test_stop_interrupts_search(self) -> None:
-        process = self.start_engine("tabounv12")
+        process = self.start_engine("taboun0_12")
         try:
             self.send(process, "position startpos")
             self.send(process, "go infinite")

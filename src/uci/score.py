@@ -16,20 +16,28 @@ from src.evaluation.pesto_evaluation_function import evaluate_pesto
 from src.evaluation.simplified_evaluation_function import evaluate_simplified
 
 
+# The evaluation family of each bot generation, by bot id. A bot that is not
+# listed, for example a neural one, is scored with the latest classical family.
+EVALUATION_BY_BOT = {
+    "taboun0_1": evaluate_material,
+    "taboun0_2": evaluate_material,
+    "taboun0_3": evaluate_simplified,
+    "taboun0_4": evaluate_simplified,
+    "taboun0_5": evaluate_simplified,
+    "taboun0_6": evaluate_simplified,
+    "taboun0_7": evaluate_simplified,
+    "taboun0_8": evaluate_simplified,
+    "taboun0_9": evaluate_improved,
+    "taboun0_10": evaluate_improved,
+    "taboun0_11": evaluate_improved,
+    "taboun0_12": evaluate_fast,
+    "taboun0_13": evaluate_pesto,
+    "taboun0_14": evaluate_pesto,
+}
+
+
 def evaluation_for_bot(bot_name: str):
-    try:
-        version = int(bot_name.removeprefix("tabounv"))
-    except ValueError:
-        return evaluate_material
-    if version <= 2:
-        return evaluate_material
-    if version <= 8:
-        return evaluate_simplified
-    if version <= 11:
-        return evaluate_improved
-    if version <= 12:
-        return evaluate_fast
-    return evaluate_pesto
+    return EVALUATION_BY_BOT.get(bot_name, evaluate_pesto)
 
 
 def score_after_move(

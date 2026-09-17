@@ -28,7 +28,7 @@ from src.arena.run_tournament import (
 
 def config(**changes) -> TournamentConfig:
     base = TournamentConfig(
-        bot_names=("tabounv11", "tabounv12"),
+        bot_names=("taboun0_11", "taboun0_12"),
         openings_path=DEFAULT_OPENINGS,
         rounds=10,
         concurrency=4,
@@ -42,7 +42,7 @@ def config(**changes) -> TournamentConfig:
     return replace(base, **changes)
 
 
-def base_run(participants=("tabounv1", "tabounv2", "tabounv3"), **manifest_changes) -> BaseRun:
+def base_run(participants=("taboun0_1", "taboun0_2", "taboun0_3"), **manifest_changes) -> BaseRun:
     manifest = {
         "run_id": "base",
         "openings_sha256": sha256_file(DEFAULT_OPENINGS),
@@ -62,8 +62,8 @@ class TournamentCommandTests(unittest.TestCase):
         self.assertIn("-repeat", command)
         self.assertIn("-use-affinity", command)
         self.assertIn("tc=60+0.6", command)
-        self.assertIn("args=-m src.uci tabounv11 --no-book", command)
-        self.assertIn("args=-m src.uci tabounv12 --no-book", command)
+        self.assertIn("args=-m src.uci taboun0_11 --no-book", command)
+        self.assertIn("args=-m src.uci taboun0_12 --no-book", command)
         self.assertIn(f"dir={REPO_ROOT}", command)
         self.assertIn("roundrobin", command)
         self.assertNotIn("-seeds", command)
@@ -73,13 +73,13 @@ class TournamentCommandTests(unittest.TestCase):
         self.assertNotIn("-resign", command)
 
     def test_gauntlet_lists_the_new_bots_first_as_seeds(self) -> None:
-        gauntlet = config(bot_names=("tabounv14", "tabounv1", "tabounv2"), tournament=GAUNTLET, seeds=1)
+        gauntlet = config(bot_names=("taboun0_14", "taboun0_1", "taboun0_2"), tournament=GAUNTLET, seeds=1)
         with tempfile.TemporaryDirectory() as directory:
             command = build_fastchess_command(Path("/usr/local/bin/fastchess"), gauntlet, Path(directory))
         self.assertIn("gauntlet", command)
         self.assertEqual(command[command.index("-seeds") + 1], "1")
         names = [token for token in command if token.startswith("name=")]
-        self.assertEqual(names[0], "name=tabounv14")
+        self.assertEqual(names[0], "name=taboun0_14")
 
     def test_planned_games_count_every_pairing_twice_per_round(self) -> None:
         self.assertEqual(planned_games(config(bot_names=tuple(f"b{i}" for i in range(13)), rounds=100)), 15600)
@@ -89,23 +89,23 @@ class TournamentCommandTests(unittest.TestCase):
         self.assertEqual(planned_games(two_new), 100 * 2 * (2 * 13 + 1))
 
     def test_bot_selection_is_validated(self) -> None:
-        self.assertEqual(select_bots("tabounv12, tabounv11"), ("tabounv12", "tabounv11"))
+        self.assertEqual(select_bots("taboun0_12, taboun0_11"), ("taboun0_12", "taboun0_11"))
         with self.assertRaises(ValueError):
-            select_bots("tabounv12")
+            select_bots("taboun0_12")
         with self.assertRaises(ValueError):
-            select_bots("tabounv12,unknown")
+            select_bots("taboun0_12,unknown")
 
     def test_gauntlet_bots_follow_the_base_run(self) -> None:
-        names, seeds = gauntlet_bots("tabounv14", base_run())
-        self.assertEqual(names, ("tabounv14", "tabounv1", "tabounv2", "tabounv3"))
+        names, seeds = gauntlet_bots("taboun0_14", base_run())
+        self.assertEqual(names, ("taboun0_14", "taboun0_1", "taboun0_2", "taboun0_3"))
         self.assertEqual(seeds, 1)
-        names, seeds = gauntlet_bots("tabounv14,tabounv13", base_run())
-        self.assertEqual(names[:2], ("tabounv14", "tabounv13"))
+        names, seeds = gauntlet_bots("taboun0_14,taboun0_13", base_run())
+        self.assertEqual(names[:2], ("taboun0_14", "taboun0_13"))
         self.assertEqual(seeds, 2)
         with self.assertRaises(ValueError):
-            gauntlet_bots("tabounv2", base_run())
+            gauntlet_bots("taboun0_2", base_run())
         with self.assertRaises(ValueError):
-            gauntlet_bots("tabounv14", base_run(participants=("tabounv1", "ghost")))
+            gauntlet_bots("taboun0_14", base_run(participants=("taboun0_1", "ghost")))
 
     def test_base_run_must_share_the_conditions(self) -> None:
         check_base_compatibility(base_run(), config())
