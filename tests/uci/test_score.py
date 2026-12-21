@@ -21,8 +21,10 @@ class StaticScoreTests(unittest.TestCase):
         self.assertEqual(score_after_move("taboun0_12", board, chess.Move.from_uci("f7f8")), ("mate", 1))
 
     def test_every_bot_has_an_evaluation_family_and_unknown_bots_get_pesto(self) -> None:
-        self.assertEqual(set(EVALUATION_BY_BOT), set(BOT_REGISTRY))
+        classical = {bot_id for bot_id, cls in BOT_REGISTRY.items() if cls.lineage == "classical"}
+        self.assertEqual(set(EVALUATION_BY_BOT), classical)
         self.assertIs(evaluation_for_bot("taboun1_0"), evaluate_pesto)
+        self.assertIs(evaluation_for_bot("taboun1_1"), evaluate_pesto)
 
 
 if __name__ == "__main__":

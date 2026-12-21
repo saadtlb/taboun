@@ -127,6 +127,15 @@
       "summary": "Searches with the classic pruning and ordering techniques, each behind a switch.",
       "change": "Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases on the 0.13 evaluation. Every technique can be switched off to measure it.",
       "source_path": "src/bot/taboun0_14.py"
+    },
+    {
+      "id": "taboun1_1",
+      "name": "Taboun 1.1",
+      "lineage": "neural",
+      "version": "1.1",
+      "summary": "Runs 0.14's search on a learned sparse-input neural evaluation.",
+      "change": "First bot of the neural lineage. Replaces the PeSTO tables with a small 768-input MLP trained on Stockfish-evaluated positions and evaluated in pure NumPy.",
+      "source_path": "src/bot/taboun1_1.py"
     }
   ]
 }
