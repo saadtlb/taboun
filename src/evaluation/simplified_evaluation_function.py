@@ -134,13 +134,13 @@ def static_score_simplified(board: chess.Board) -> int:
 
     for piece_type in (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
         value = PIECE_VALUES[piece_type]
-        white_table, black_table = _PST_BY_SQUARE[piece_type]
+        white_table, black_table = PST_BY_SQUARE[piece_type]
         for square in board.pieces(piece_type, chess.WHITE):
             score += value + white_table[square]
         for square in board.pieces(piece_type, chess.BLACK):
             score -= value + black_table[square]
 
-    white_table, black_table = _KING_EG_BY_SQUARE if is_endgame(board) else _KING_MG_BY_SQUARE
+    white_table, black_table = KING_EG_BY_SQUARE if is_endgame(board) else KING_MG_BY_SQUARE
 
     white_king = board.king(chess.WHITE)
     if white_king is not None:
@@ -173,16 +173,16 @@ def is_endgame(board: chess.Board) -> bool:
     if white_queens == 0 and black_queens == 0:
         return True
 
-    if white_queens > 0 and _queen_side_is_light(board, chess.WHITE):
+    if white_queens > 0 and queen_side_is_light(board, chess.WHITE):
         return True
 
-    if black_queens > 0 and _queen_side_is_light(board, chess.BLACK):
+    if black_queens > 0 and queen_side_is_light(board, chess.BLACK):
         return True
 
     return False
 
 
-def _queen_side_is_light(board: chess.Board, color: chess.Color) -> bool:
+def queen_side_is_light(board: chess.Board, color: chess.Color) -> bool:
     rooks = len(board.pieces(chess.ROOK, color))
     bishops = len(board.pieces(chess.BISHOP, color))
     knights = len(board.pieces(chess.KNIGHT, color))
@@ -190,25 +190,25 @@ def _queen_side_is_light(board: chess.Board, color: chess.Color) -> bool:
     return rooks == 0 and minor_pieces <= 1
 
 
-def _pst_value_for_white(square: chess.Square, table_rank8_to1: list[int]) -> int:
+def pst_value_for_white(square: chess.Square, table_rank8_to1: list[int]) -> int:
     file_index = chess.square_file(square)
     rank_index = chess.square_rank(square)
     table_index = (7 - rank_index) * 8 + file_index
     return table_rank8_to1[table_index]
 
 
-def _pst_value_for_black(square: chess.Square, table_rank8_to1: list[int]) -> int:
+def pst_value_for_black(square: chess.Square, table_rank8_to1: list[int]) -> int:
     mirrored = chess.square_mirror(square)
-    return _pst_value_for_white(mirrored, table_rank8_to1)
+    return pst_value_for_white(mirrored, table_rank8_to1)
 
 
 def index_by_square(table_rank8_to1: list[int]) -> tuple[list[int], list[int]]:
-    white = [_pst_value_for_white(square, table_rank8_to1) for square in chess.SQUARES]
-    black = [_pst_value_for_black(square, table_rank8_to1) for square in chess.SQUARES]
+    white = [pst_value_for_white(square, table_rank8_to1) for square in chess.SQUARES]
+    black = [pst_value_for_black(square, table_rank8_to1) for square in chess.SQUARES]
     return white, black
 
 
-_PST_BY_SQUARE = {
+PST_BY_SQUARE = {
     chess.PAWN: index_by_square(PAWN_PST),
     chess.KNIGHT: index_by_square(KNIGHT_PST),
     chess.BISHOP: index_by_square(BISHOP_PST),
@@ -216,6 +216,6 @@ _PST_BY_SQUARE = {
     chess.QUEEN: index_by_square(QUEEN_PST),
 }
 
-_KING_MG_BY_SQUARE = index_by_square(KING_MIDGAME_PST)
-_KING_EG_BY_SQUARE = index_by_square(KING_ENDGAME_PST)
+KING_MG_BY_SQUARE = index_by_square(KING_MIDGAME_PST)
+KING_EG_BY_SQUARE = index_by_square(KING_ENDGAME_PST)
 

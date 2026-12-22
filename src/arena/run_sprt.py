@@ -24,9 +24,10 @@ from src.arena.run_tournament import (
     current_commit,
     dirty_paths,
     fastchess_version,
-    sha256_file,
-    write_json_atomic,
+    find_fastchess,
+    write_manifest,
 )
+from src.arena.publish import sha256_file
 from src.bot import BOT_REGISTRY
 
 
@@ -227,11 +228,7 @@ def main() -> None:
             raise ValueError("max-pairs and concurrency must be positive")
         if not args.openings.is_file() or not args.python.is_file():
             raise FileNotFoundError("openings or Python executable not found")
-        executable = args.fastchess or (
-            Path(found) if (found := shutil.which("fastchess")) else None
-        )
-        if executable is None or not executable.is_file():
-            raise FileNotFoundError("fastchess not found; pass --fastchess /path/to/fastchess")
+        executable = find_fastchess(args.fastchess)
         dirty = dirty_paths()
         if dirty and not args.allow_dirty:
             raise RuntimeError("refusing SPRT from dirty worktree:\n" + "\n".join(dirty))
@@ -335,7 +332,7 @@ def main() -> None:
             }
         manifest["status"] = "running"
         manifest["command"] = command
-        write_json_atomic(manifest_path, manifest)
+        write_manifest(manifest_path, manifest)
 
         return_code, decision_lines = run_and_capture(command, run_dir / "fastchess.out")
         decision_lines = [*manifest.get("decision_lines", []), *decision_lines][-20:]
@@ -344,12 +341,13 @@ def main() -> None:
         manifest["status"] = "complete" if return_code == 0 else "failed"
         manifest["decision"] = read_decision(decision_lines)
         manifest["decision_lines"] = decision_lines
-        if (games_path := run_dir / "games.pgn").is_file():
+        games_path = run_dir / "games.pgn"
+        if games_path.is_file():
             manifest["games_sha256"] = sha256_file(games_path)
         if state_path.is_file():
             state = json.loads(state_path.read_text(encoding="utf-8"))
             manifest["result"] = {"sprt": state.get("sprt"), "stats": state.get("stats")}
-        write_json_atomic(manifest_path, manifest)
+        write_manifest(manifest_path, manifest)
         if return_code:
             raise SystemExit(return_code)
     except (FileExistsError, FileNotFoundError, RuntimeError, ValueError) as error:

@@ -41,7 +41,7 @@ def run_human_vs_bot(
 
     print(board)
     if not resigned:
-        _print_human_vs_bot_outcome(board, user_is_white, bot)
+        print_human_vs_bot_outcome(board, user_is_white, bot)
         save_pgn_from_moves(move_history, board)
 
 
@@ -68,39 +68,39 @@ def run_bot_vs_bot(
         print(f"{'White' if board.turn == chess.BLACK else 'Black'} plays {bot_move_san}\n")
 
     print(board)
-    _print_bot_vs_bot_outcome(board, bot_white, bot_black)
+    print_bot_vs_bot_outcome(board, bot_white, bot_black)
     save_pgn_from_moves(move_history, board)
 
 
-def _termination(board: chess.Board) -> str:
+def termination_text(board: chess.Board) -> str:
     return board.outcome().termination.name.lower().replace("_", " ")
 
 
-def _print_human_vs_bot_outcome(board: chess.Board, user_is_white: bool, bot) -> None:
+def print_human_vs_bot_outcome(board: chess.Board, user_is_white: bool, bot) -> None:
     outcome = board.outcome()
     if not outcome:
         print("Game over.")
         return
     if outcome.winner is None:
-        print(f"Draw ({_termination(board)}).")
+        print(f"Draw ({termination_text(board)}).")
         return
 
     winner_is_white = outcome.winner == chess.WHITE
     if winner_is_white == user_is_white:
-        print(f"You win ({_termination(board)}).")
+        print(f"You win ({termination_text(board)}).")
         return
 
     bot_color = "white" if winner_is_white else "black"
-    print(f"Bot {bot.__class__.__name__} wins with {bot_color} ({_termination(board)}).")
+    print(f"Bot {bot.__class__.__name__} wins with {bot_color} ({termination_text(board)}).")
 
 
-def _print_bot_vs_bot_outcome(board: chess.Board, bot_white, bot_black) -> None:
+def print_bot_vs_bot_outcome(board: chess.Board, bot_white, bot_black) -> None:
     outcome = board.outcome()
     if not outcome:
         print("Game over.")
         return
     if outcome.winner is None:
-        print(f"Draw ({_termination(board)}).")
+        print(f"Draw ({termination_text(board)}).")
         return
 
     if outcome.winner == chess.WHITE:
@@ -110,4 +110,4 @@ def _print_bot_vs_bot_outcome(board: chess.Board, bot_white, bot_black) -> None:
         winner_name = bot_black.__class__.__name__
         color = "black"
 
-    print(f"Bot {winner_name} wins with {color} ({_termination(board)}).")
+    print(f"Bot {winner_name} wins with {color} ({termination_text(board)}).")

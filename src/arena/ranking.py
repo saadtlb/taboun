@@ -12,6 +12,8 @@ from pathlib import Path
 
 import chess.pgn
 
+from src.arena.publish import write_json_atomic
+
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = REPO_ROOT / "data" / "arena" / "runs"
@@ -30,7 +32,10 @@ def read_games(pgn_path: Path) -> list[Game]:
     games: list[Game] = []
 
     with pgn_path.open(encoding="utf-8") as source:
-        while game := chess.pgn.read_game(source):
+        while True:
+            game = chess.pgn.read_game(source)
+            if game is None:
+                break
             number = len(games) + 1
             if game.errors:
                 raise ValueError(f"game {number} contains PGN errors: {game.errors}")
@@ -75,18 +80,19 @@ def tally(games: list[Game], excluded: frozenset[str] = frozenset()) -> dict[str
     return stats
 
 
-def read_results(pgn_path: Path) -> tuple[int, dict[str, dict[str, int]]]:
-    """Validate every game and return totals indexed by player name."""
+def read_results(pgn_path: Path) -> tuple[int, dict]:
+    """Validate every game and return the number of games and the totals of each player."""
     games = read_games(pgn_path)
     return len(games), tally(games)
 
 
-def split_unrated(games: list[Game]) -> tuple[dict[str, dict[str, int]], list[str]]:
+def split_unrated(games: list[Game]) -> tuple[dict, list[str]]:
     """Separate the players that scored no point from the rated pool.
 
     A player without a single win or draw has an undefined rating: Ordo
     reports isolated groups and refuses to run. Its games are removed before
     the fit, and the removal repeats until every remaining player has scored.
+    Returns the totals of each rated player, and the names of the unrated ones.
     """
     unrated: list[str] = []
     stats = tally(games)
@@ -146,12 +152,6 @@ def write_results_pgn(path: Path, games: list[Game], excluded: frozenset[str]) -
             )
             written += 1
     return written
-
-
-def write_json_atomic(path: Path, value: dict) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
 
 
 CSV_COLUMNS = [
@@ -304,9 +304,10 @@ def build_ranking(
 
 
 def find_ordo(path: Path | None) -> Path:
+    found = shutil.which("ordo")
     if path is not None:
         executable = path
-    elif found := shutil.which("ordo"):
+    elif found:
         executable = Path(found)
     else:
         executable = Path.home() / ".local" / "bin" / "ordo"

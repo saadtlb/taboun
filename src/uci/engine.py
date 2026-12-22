@@ -180,10 +180,10 @@ class UciEngine:
         self.search_number = 0
         self.options = declared_options(self.bot_class)
         self.option_values: dict[str, object] = {}
-        self.bot = self._new_bot()
+        self.bot = self.new_bot()
         self.original_depth = getattr(self.bot, "depth", None)
 
-    def _new_bot(self):
+    def new_bot(self):
         parameters = inspect.signature(self.bot_class).parameters
         kwargs = {}
         if "stop_event" in parameters:
@@ -210,10 +210,10 @@ class UciEngine:
 
     def reset(self) -> None:
         self.stop()
-        self._join_search()
+        self.join_search()
         self.board = chess.Board()
         self.stop_event.clear()
-        self.bot = self._new_bot()
+        self.bot = self.new_bot()
         self.original_depth = getattr(self.bot, "depth", None)
 
     def set_own_book(self, enabled: bool) -> None:
@@ -226,7 +226,7 @@ class UciEngine:
 
     def start_search(self, command: GoCommand) -> None:
         self.stop()
-        self._join_search()
+        self.join_search()
         self.stop_event.clear()
         self.search_number += 1
         search_number = self.search_number
@@ -240,7 +240,7 @@ class UciEngine:
             self.bot.depth = min(self.original_depth, max(1, requested))
 
         thread = threading.Thread(
-            target=self._search,
+            target=self.run_search,
             args=(search_number, board),
             name=f"uci-{self.bot_name}-search",
             daemon=True,
@@ -248,7 +248,7 @@ class UciEngine:
         self.search_thread = thread
         thread.start()
 
-    def _search(self, search_number: int, board: chess.Board) -> None:
+    def run_search(self, search_number: int, board: chess.Board) -> None:
         started = time.perf_counter()
         legal_moves = list(board.legal_moves)
         if not legal_moves:
@@ -272,7 +272,7 @@ class UciEngine:
         if self.search_thread is not None and self.search_thread.is_alive():
             self.stop_event.set()
 
-    def _join_search(self) -> None:
+    def join_search(self) -> None:
         if self.search_thread is None:
             return
         self.search_thread.join(timeout=2.0)
@@ -298,7 +298,7 @@ class UciEngine:
         elif command == "isready":
             self.send("readyok")
         elif command == "setoption":
-            self._handle_setoption(args)
+            self.handle_setoption(args)
         elif command == "ucinewgame":
             self.reset()
         elif command == "position":
@@ -312,11 +312,11 @@ class UciEngine:
             self.stop()
         elif command == "quit":
             self.stop()
-            self._join_search()
+            self.join_search()
             return False
         return True
 
-    def _handle_setoption(self, tokens: list[str]) -> None:
+    def handle_setoption(self, tokens: list[str]) -> None:
         lowered = [token.lower() for token in tokens]
         if "name" not in lowered:
             return

@@ -8,7 +8,7 @@ The whole project is written to be read. Each version is one small file, and eve
 
 ## Versions
 
-Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage will learn its evaluation from games, starting with a network that orders moves and then an NNUE. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
+Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns its evaluation instead of having it written by hand. 1.1 starts it with a small network trained on positions scored by Stockfish, an NNUE comes later. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
 
 | Version | Change | What it does |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ Versions come in lineages. The 0.x lineage is classical, hand-written search and
 | 0.12 | Mate distance and a smarter table | Prefers the fastest mate and stores the best move of every position. |
 | 0.13 | PeSTO evaluation | Replaces the hand-written evaluation by tables tuned automatically and blended by game phase. |
 | 0.14 | Modern search | Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases. Each technique has a switch. |
+| 1.1 | Learned evaluation | Keeps 0.14's search and replaces PeSTO with a small neural network trained on 2 million positions scored by Stockfish. Its weights are downloaded separately, see [Weights of 1.1](#weights-of-11). |
 
 Every bot has the same interface. It takes a board and returns a move.
 
@@ -78,16 +79,35 @@ The adapter understands game clocks, fixed time per move, fixed depth, stop, FEN
 
 ## Installation
 
-You need Python 3.10 or newer and the python-chess library.
+You need Python 3.10 or newer.
 
 ```bash
 python -m venv venv
 source venv/bin/activate        # on Windows PowerShell, venv\Scripts\Activate.ps1
-pip install python-chess
+pip install -r requirements.txt
 python -m unittest
 ```
 
 Tournaments also need the fastchess and Ordo binaries. Their paths are passed on the command line.
+
+### Weights of 1.1
+
+1.1 plays with a trained network whose weights are not in git. They are on Hugging Face at [saadtaleb/taboun](https://huggingface.co/saadtaleb/taboun), public, and no account is needed. From the repository root:
+
+```bash
+pip install huggingface_hub
+hf download saadtaleb/taboun --include "taboun1_1/*" --local-dir data/weights
+```
+
+The weights land in `data/weights/taboun1_1/taboun1_1.npz`, where the bot reads them. The 0.x bots need nothing.
+
+To train them yourself instead, install the training libraries and run the two steps. The first one streams 2 million positions scored by Stockfish from the Lichess dataset [Lichess/chess-position-evaluations](https://huggingface.co/datasets/Lichess/chess-position-evaluations), in about 20 minutes. The second one trains the network, in about a minute and a half on a GPU and longer on a CPU.
+
+```bash
+pip install -r requirements-train.txt
+python -m src.training.prepare_data
+python -m src.training.train
+```
 
 ## Adding a version
 
@@ -142,12 +162,15 @@ python -m src.arena.run_sprt taboun0_14 taboun0_14 --baseline-option NullMove=fa
 | `evaluate_improved` | `src/evaluation/improved_evaluation_function.py` | 0.9 to 0.11 | yes |
 | `evaluate_fast` | `src/evaluation/fast_evaluation_function.py` | 0.12 | no, the search does |
 | `evaluate_pesto` | `src/evaluation/pesto_evaluation_function.py` | 0.13 and 0.14 | no, the search does |
+| `evaluate_neural` | `src/evaluation/neural_evaluation_function.py` | 1.1 | no, the search does |
 
 The first three return a flat mate score that does not depend on how far away the mate is, so every mating line looks equally good and a bot can shuffle instead of mating. 0.10 draws king and queen against king for that reason. An evaluation cannot fix this because it does not know the search ply. `evaluate_fast` therefore scores only live positions, and 0.12 scores mates in the search by their distance.
 
 `evaluate_simplified` and `evaluate_improved` were made faster, by 13 and 3.3 times, without changing a single score, so 0.3 to 0.11 still play exactly the same moves.
 
 `evaluate_pesto` drops every hand-written term. It is PeSTO, the evaluation of the engine RofChade. Two piece-square tables per piece, one for the middlegame and one for the endgame, tuned automatically and blended by a game phase computed from the remaining material. 0.13 runs 0.12's search on it. 0.14 keeps it and replaces the search by a negamax with the classic pruning and ordering techniques, each behind a switch. With every switch off 0.14 plays exactly like 0.13, which the tests check.
+
+`evaluate_neural` is learned rather than written. It reads the board as 768 inputs, one per piece type, side and square, seen from the side to move. A network of 768, 128, 32 and 1 neurons turns them into one number, and that number times 400 is the score in centipawns. The network is trained with PyTorch by `src/training/train.py`, but playing only needs NumPy.
 
 ### Time limits and opening books
 
@@ -200,9 +223,13 @@ Adding a bot takes five steps. Write `src/bot/taboun0_15.py`. Register it in `sr
 ```text
 taboun/
 ├── README.md
+├── requirements.txt            # python-chess and NumPy, to play
+├── requirements-train.txt      # PyTorch and the Hugging Face datasets library, to train 1.x
 ├── data/
 │   ├── bots.json               # editorial card of each bot version, shown on the site
 │   ├── syzygy/                 # optional Syzygy tablebases for 0.14 (not in git)
+│   ├── weights/                # trained weights of 1.x, downloaded from Hugging Face (not in git)
+│   ├── training/               # datasets prepared for training (not in git)
 │   ├── openings/
 │   │   ├── books/komodo3.bin   # Polyglot book used by 0.11 to 0.14 and by the opening builder
 │   │   ├── arena_openings.pgn  # deterministic 25-opening suite played in tournaments
@@ -213,6 +240,7 @@ taboun/
 ├── src/
 │   ├── bot/                    # one file per bot version, plus time_control.py
 │   ├── evaluation/             # one evaluation function per file
+│   ├── training/               # prepare_data.py and train.py, the training of 1.x
 │   ├── opening/                # Polyglot book lookup
 │   ├── uci/                    # UCI engine, engine.py, score.py, __main__.py
 │   ├── arena/                  # arena command, fastchess, Ordo, publication, SPRT, see src/arena/README.md
@@ -220,8 +248,9 @@ taboun/
 └── tests/
     ├── bots/                   # historical moves, time limits, opening book switch, 0.12 to 0.14
     ├── uci/                    # protocol parsing, clock allocation, subprocess sessions
-    ├── evaluation/             # PeSTO tables, phase and symmetry
+    ├── evaluation/             # PeSTO tables, phase and symmetry, neural evaluation
+    ├── training/               # data preparation and training
     └── arena/                  # openings, tournament and gauntlet commands, arena run, ranking, publication, SPRT
 ```
 
-Every module is imported through the `src` package, for example `from src.bot import BOT_REGISTRY`, and every command runs from the repository root with `python -m`. Generated files only live under `data/arena/`.
+Every module is imported through the `src` package, for example `from src.bot import BOT_REGISTRY`, and every command runs from the repository root with `python -m`. Generated files only live in the folders of `data/` that git ignores.

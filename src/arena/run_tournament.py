@@ -14,7 +14,6 @@ interrupted tournament is simply played again under a new run id.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import platform
@@ -28,10 +27,10 @@ from pathlib import Path
 
 import chess.pgn
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from src.arena.publish import sha256_file
 from src.bot import BOT_REGISTRY
 
-
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OPENINGS = REPO_ROOT / "data" / "openings" / "arena_openings.pgn"
 DATA_ROOT = REPO_ROOT / "data" / "arena"
 RUNS_DIR = DATA_ROOT / "runs"
@@ -79,14 +78,6 @@ def planned_games(config: TournamentConfig) -> int:
     else:
         pairings = total * (total - 1) // 2
     return config.rounds * 2 * pairings
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def git_output(*args: str) -> str:
@@ -278,7 +269,8 @@ def build_fastchess_command(
     return command
 
 
-def write_json_atomic(path: Path, value: dict) -> None:
+def write_manifest(path: Path, value: dict) -> None:
+    """Write a run manifest, keys sorted, through a temporary file so it is never half written."""
     temporary_path = path.with_suffix(path.suffix + ".tmp")
     temporary_path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary_path.replace(path)
@@ -317,7 +309,11 @@ def default_run_id(commit: str) -> str:
 
 
 def find_fastchess(path: Path | None) -> Path:
-    executable = path or (Path(found) if (found := shutil.which("fastchess")) else None)
+    executable = path
+    if executable is None:
+        found = shutil.which("fastchess")
+        if found:
+            executable = Path(found)
     if executable is None or not executable.is_file():
         raise FileNotFoundError("fastchess not found; pass --fastchess /path/to/fastchess")
     return executable.resolve()
@@ -360,7 +356,7 @@ def play(
             "total_games": base.manifest.get("publication", {}).get("total_games"),
         }
     manifest_path = run_dir / "manifest.json"
-    write_json_atomic(manifest_path, manifest)
+    write_manifest(manifest_path, manifest)
 
     completed = subprocess.run(
         command,
@@ -380,7 +376,7 @@ def play(
             manifest["played_sha256"] = sha256_file(played_path)
             merge_inherited_games(base.run_dir / "games.pgn", played_path, games_path)
         manifest["games_sha256"] = sha256_file(games_path)
-    write_json_atomic(manifest_path, manifest)
+    write_manifest(manifest_path, manifest)
     return manifest
 
 

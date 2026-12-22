@@ -16,7 +16,7 @@ def load_board_from_user_choice() -> chess.Board:
     elif choice == "p":
         pgn_text = input("PGN on a single line > ").strip()
         if pgn_text:
-            normalized = _normalize_single_line_pgn(pgn_text)
+            normalized = normalize_single_line_pgn(pgn_text)
             game = chess.pgn.read_game(io.StringIO(normalized))
             if game:
                 board = game.board()
@@ -27,7 +27,7 @@ def load_board_from_user_choice() -> chess.Board:
     return chess.Board()
 
 
-def _normalize_single_line_pgn(pgn_text: str) -> str:
+def normalize_single_line_pgn(pgn_text: str) -> str:
     # A PGN pasted on one line needs a line break after each header tag,
     # otherwise python-chess misreads some of them.
     if "\n" not in pgn_text:

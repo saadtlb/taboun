@@ -179,7 +179,7 @@ EG_KING = [
 ]
 
 
-_MG_TABLES = {
+MG_TABLES = {
     chess.PAWN: MG_PAWN,
     chess.KNIGHT: MG_KNIGHT,
     chess.BISHOP: MG_BISHOP,
@@ -187,7 +187,7 @@ _MG_TABLES = {
     chess.QUEEN: MG_QUEEN,
     chess.KING: MG_KING,
 }
-_EG_TABLES = {
+EG_TABLES = {
     chess.PAWN: EG_PAWN,
     chess.KNIGHT: EG_KNIGHT,
     chess.BISHOP: EG_BISHOP,
@@ -197,7 +197,7 @@ _EG_TABLES = {
 }
 
 
-def _by_square(table: list[int], value: int, color: chess.Color) -> list[int]:
+def scores_by_square(table: list[int], value: int, color: chess.Color) -> list[int]:
     """Material value plus table bonus, indexed by python-chess square."""
     if color == chess.WHITE:
         return [value + table[square ^ 56] for square in range(64)]
@@ -205,15 +205,15 @@ def _by_square(table: list[int], value: int, color: chess.Color) -> list[int]:
 
 
 # (color, piece_type) -> 64 scores, so that a leaf costs one lookup per piece.
-_MG = {
-    (color, piece_type): _by_square(_MG_TABLES[piece_type], MG_VALUE[piece_type], color)
+MG_BY_SQUARE = {
+    (color, piece_type): scores_by_square(MG_TABLES[piece_type], MG_VALUE[piece_type], color)
     for color in (chess.WHITE, chess.BLACK)
-    for piece_type in _MG_TABLES
+    for piece_type in MG_TABLES
 }
-_EG = {
-    (color, piece_type): _by_square(_EG_TABLES[piece_type], EG_VALUE[piece_type], color)
+EG_BY_SQUARE = {
+    (color, piece_type): scores_by_square(EG_TABLES[piece_type], EG_VALUE[piece_type], color)
     for color in (chess.WHITE, chess.BLACK)
-    for piece_type in _EG_TABLES
+    for piece_type in EG_TABLES
 }
 
 
@@ -237,11 +237,11 @@ def evaluate_pesto(board: chess.Board) -> int:
     for square, piece in board.piece_map().items():
         key = (piece.color, piece.piece_type)
         if piece.color == chess.WHITE:
-            middlegame += _MG[key][square]
-            endgame += _EG[key][square]
+            middlegame += MG_BY_SQUARE[key][square]
+            endgame += EG_BY_SQUARE[key][square]
         else:
-            middlegame -= _MG[key][square]
-            endgame -= _EG[key][square]
+            middlegame -= MG_BY_SQUARE[key][square]
+            endgame -= EG_BY_SQUARE[key][square]
         phase += PHASE_INCREMENT[piece.piece_type]
 
     middlegame_phase = min(phase, MAX_PHASE)

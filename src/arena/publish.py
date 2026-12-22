@@ -19,11 +19,8 @@ DEFAULT_BOTS_PATH = REPO_ROOT / "data" / "bots.json"
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
     with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def write_json_atomic(path: Path, value: dict) -> None:
@@ -53,7 +50,10 @@ def export_games(pgn_path: Path, output_dir: Path, run_id: str) -> tuple[dict, s
     output_dir.mkdir()
 
     with pgn_path.open(encoding="utf-8") as source:
-        while game := chess.pgn.read_game(source):
+        while True:
+            game = chess.pgn.read_game(source)
+            if game is None:
+                break
             number = len(summaries) + 1
             game_id = f"game-{number:06d}"
             if game.errors:

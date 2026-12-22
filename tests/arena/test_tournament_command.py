@@ -7,6 +7,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+from src.arena.publish import sha256_file
 from src.arena.run_tournament import (
     DEFAULT_OPENINGS,
     GAUNTLET,
@@ -22,7 +23,6 @@ from src.arena.run_tournament import (
     opening_count,
     planned_games,
     select_bots,
-    sha256_file,
 )
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import random
 import sys
@@ -13,6 +12,8 @@ from pathlib import Path
 import chess
 import chess.pgn
 import chess.polyglot
+
+from src.arena.publish import sha256_file
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -30,14 +31,6 @@ class OpeningSummary:
     max_plies: int
     book_sha256: str
     pgn_sha256: str
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def choose_weighted_entry(entries: list[chess.polyglot.Entry], rng: random.Random) -> chess.polyglot.Entry:
