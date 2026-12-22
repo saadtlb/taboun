@@ -13,7 +13,7 @@ pawn matters less when one side is already winning.
 A JSON file next to the weights records the settings, the git commit and the
 validation scores of the epoch that was kept.
 
-    python -m src.training.train --dataset data/training/datasets/evals_quiet
+    python -m src.training.train_1_1 --dataset data/training/datasets/evals_quiet
 """
 
 import argparse
@@ -99,6 +99,13 @@ def git_commit() -> str:
     return result.stdout.strip()
 
 
+def write_weights(path: Path, weights: dict, report: dict) -> None:
+    """Write the NumPy weights file and its JSON report next to it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, **weights)
+    path.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train the neural evaluation.")
     parser.add_argument("--dataset", type=Path, default=REPO_ROOT / "data" / "training" / "datasets" / "evals_quiet")
@@ -147,8 +154,6 @@ def main() -> None:
         if best is None or val_loss < best["val_loss"]:
             best = {"epoch": epoch, "val_loss": val_loss, "val_error_cp": val_error, "weights": network_weights(network)}
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(args.out, **best["weights"])
     report = {
         "dataset": str(args.dataset),
         "train_positions": len(train_scores),
@@ -163,7 +168,7 @@ def main() -> None:
         "val_loss": best["val_loss"],
         "val_error_cp": best["val_error_cp"],
     }
-    args.out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    write_weights(args.out, best["weights"], report)
     print(f"Wrote the weights of epoch {best['epoch']} to {args.out}", flush=True)
 
 

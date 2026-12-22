@@ -136,6 +136,15 @@
       "summary": "Runs 0.14's search on a learned sparse-input neural evaluation.",
       "change": "First bot of the neural lineage. Replaces the PeSTO tables with a small 768-input MLP trained on Stockfish-evaluated positions and evaluated in pure NumPy.",
       "source_path": "src/bot/taboun1_1.py"
+    },
+    {
+      "id": "taboun1_2",
+      "name": "Taboun 1.2",
+      "lineage": "neural",
+      "version": "1.2",
+      "summary": "Runs 1.1's search on a two-perspective NNUE with 8 phase buckets.",
+      "change": "Replaces the 1.1 MLP by a two-perspective NNUE (128 units per side, SCReLU, 32 hidden units, 8 piece-count output buckets) trained with horizontal mirroring on 8 million quiet positions.",
+      "source_path": "src/bot/taboun1_2.py"
     }
   ]
 }

@@ -22,6 +22,7 @@ side to move.
 """
 
 import argparse
+import hashlib
 import os
 import sys
 import zlib
@@ -126,9 +127,10 @@ def main() -> None:
         if count % 100_000 == 0:
             print(f"{count:,} positions read, kept {kept}", flush=True)
 
-        if fen in seen:
+        # Keep an 8-byte digest of kept positions only so 10M positions fit in RAM.
+        digest = hashlib.blake2b(fen.encode(), digest_size=8).digest()
+        if digest in seen:
             continue
-        seen.add(fen)
 
         line = best_line(fen, group)
         if line is None:
@@ -146,6 +148,7 @@ def main() -> None:
         phase = phase_of(board)
         if kept[phase] >= quotas[phase]:
             continue
+        seen.add(digest)
         kept[phase] += 1
 
         split = val if zlib.crc32(fen.encode()) % VALIDATION_ONE_IN == 0 else train

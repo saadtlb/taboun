@@ -14,8 +14,8 @@ At most 32 inputs are on, one per piece, so the first layer adds up the rows of
 the first weight matrix that belong to the pieces on the board instead of
 multiplying a whole matrix. The output times SCALE is a score in centipawns.
 
-The network is trained with PyTorch by src/training/train.py, which writes the
-weights to data/weights/taboun1_1/taboun1_1.npz. Playing only needs NumPy.
+The network is trained with PyTorch by src/training/train_1_1.py, which writes
+the weights to data/weights/taboun1_1/taboun1_1.npz. Playing only needs NumPy.
 """
 
 import functools
@@ -52,10 +52,12 @@ def input_indices(board: chess.Board) -> list[int]:
 def read_weights(path: Path) -> dict:
     """Read a weights file. The result is kept, so each file is read only once."""
     if not path.is_file():
+        bot = path.stem
+        version = bot.removeprefix("taboun")
         raise FileNotFoundError(
             f"No weights at {path}. Download them with "
-            '`hf download saadtaleb/taboun --include "taboun1_1/*" --local-dir data/weights`, '
-            "or build them with `python -m src.training.prepare_data` then `python -m src.training.train`."
+            f'`hf download saadtaleb/taboun --include "{bot}/*" --local-dir data/weights`, '
+            f"or build them with `python -m src.training.prepare_data` then `python -m src.training.train_{version}`."
         )
     with np.load(path) as data:
         return {name: data[name] for name in data.files}
