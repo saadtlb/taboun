@@ -8,7 +8,7 @@ The whole project is written to be read. Each version is one small file, and eve
 
 ## Versions
 
-Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns its evaluation instead of having it written by hand. 1.1 starts it with a small network trained on positions scored by Stockfish, and 1.2 moves to a two-perspective NNUE with phase buckets. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
+Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns its evaluation instead of having it written by hand. 1.1 starts it with a small network trained on positions scored by Stockfish, 1.2 moves to a two-perspective NNUE with phase buckets, and 1.3 adds king buckets with horizontal mirroring, lazy incremental updates and self-play training. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
 
 | Version | Change | What it does |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ Versions come in lineages. The 0.x lineage is classical, hand-written search and
 | 0.14 | Modern search | Killer moves, history heuristic, null move pruning, principal variation search with aspiration windows, late move reductions, futility pruning and optional Syzygy tablebases. Each technique has a switch. |
 | 1.1 | Learned evaluation | Keeps 0.14's search and replaces PeSTO with a small neural network trained on 2 million positions scored by Stockfish. Its weights are downloaded separately, see [Weights of 1.x](#weights-of-1x). |
 | 1.2 | Two-perspective NNUE with phase buckets | Replaces 1.1's MLP with a two-perspective NNUE (`(768 -> 128) x 2 -> 32 -> 8 phase buckets`, SCReLU), trained with horizontal mirroring on 8 million quiet positions. |
+| 1.3 | Incremental king-bucketed NNUE + self-play | Adds horizontal mirroring on the king, 8 king buckets with a shared factorizer, a lazy incremental accumulator during search, and Stockfish self-play training blended with real win/draw/loss outcomes. |
 
 Every bot has the same interface. It takes a board and returns a move.
 
@@ -35,28 +36,29 @@ Every bot has the same interface. It takes a board and returns a move.
 
 The bots are rated against each other in the arena. The rating is relative to this pool, with 0.2 fixed at 1000 as the origin. It is not a FIDE or Lichess rating. Every number comes with its 95% margin, and every published run links to its games and to the exact commit that played them.
 
-Standings after the official tournament played from 23 to 25 December 2026 at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing, 24000 games.
+Standings after the 1.3 gauntlet played on 25 December 2026 (3200 games against the pool, inheriting the 24000 games played from 23 to 25 December 2026, 27200 games in all) at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing.
 
 | Rank | Bot | Rating | Margin |
 | --- | --- | --- | --- |
-| 1 | 0.14 | 2352 | 34 |
-| 2 | 1.2 | 2247 | 33 |
-| 3 | 1.1 | 2213 | 32 |
-| 4 | 0.13 | 2115 | 31 |
-| 5 | 0.12 | 1985 | 30 |
-| 6 | 0.10 | 1738 | 27 |
-| 7 | 0.11 | 1698 | 27 |
-| 8 | 0.9 | 1577 | 26 |
-| 9 | 0.8 | 1485 | 25 |
-| 10 | 0.6 | 1445 | 25 |
-| 11 | 0.7 | 1407 | 25 |
-| 12 | 0.5 | 1334 | 25 |
-| 13 | 0.4 | 1290 | 25 |
-| 14 | 0.3 | 1198 | 25 |
-| 15 | 0.2 | 1000 | origin |
-| 16 | 0.1 | 375 | 78 |
+| 1 | 1.3 | 2329 | 33 |
+| 2 | 0.14 | 2324 | 33 |
+| 3 | 1.2 | 2246 | 32 |
+| 4 | 1.1 | 2189 | 31 |
+| 5 | 0.13 | 2117 | 31 |
+| 6 | 0.12 | 1984 | 30 |
+| 7 | 0.10 | 1737 | 27 |
+| 8 | 0.11 | 1698 | 27 |
+| 9 | 0.9 | 1578 | 26 |
+| 10 | 0.8 | 1485 | 26 |
+| 11 | 0.6 | 1446 | 26 |
+| 12 | 0.7 | 1408 | 25 |
+| 13 | 0.5 | 1334 | 25 |
+| 14 | 0.4 | 1290 | 25 |
+| 15 | 0.3 | 1198 | 25 |
+| 16 | 0.2 | 1000 | origin |
+| 17 | 0.1 | 375 | 78 |
 
-0.1 scored 11 points (22 draws) out of 3000, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
+0.1 scored 11 points (22 draws) out of 3200, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
 
 ## Play against a bot
 
@@ -98,18 +100,21 @@ The 1.x bots play with trained networks whose weights are not in git. They are o
 pip install huggingface_hub
 hf download saadtaleb/taboun --include "taboun1_1/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_2/*" --local-dir data/weights
+hf download saadtaleb/taboun --include "taboun1_3/*" --local-dir data/weights
 ```
 
 The weights land in `data/weights/taboun1_x/taboun1_x.npz`, where each bot reads them. The 0.x bots need nothing.
 
-To train them yourself instead, install the training libraries and run the data preparation and training scripts. `prepare_data` streams positions scored by Stockfish from the Lichess dataset [Lichess/chess-position-evaluations](https://huggingface.co/datasets/Lichess/chess-position-evaluations), and each `train_1_x` script trains its network on GPU or CPU.
+To train them yourself instead, install the training libraries and run the data preparation and training scripts. `prepare_data` streams positions scored by Stockfish from the Lichess dataset [Lichess/chess-position-evaluations](https://huggingface.co/datasets/Lichess/chess-position-evaluations), `selfplay` generates random-opening Stockfish games with real game outcomes, and each `train_1_x` script trains its network on GPU or CPU.
 
 ```bash
 pip install -r requirements-train.txt
 python -m src.training.prepare_data                                            # 2M positions for 1.1
 python -m src.training.train_1_1
-python -m src.training.prepare_data --name evals_quiet_8m --positions 8000000  # 8M positions for 1.2
+python -m src.training.prepare_data --name evals_quiet_8m --positions 8000000  # 8M positions for 1.2 and 1.3
 python -m src.training.train_1_2
+python -m src.training.selfplay --stockfish /path/to/stockfish --positions 2500000
+python -m src.training.train_1_3
 ```
 
 ## Adding a version
@@ -167,6 +172,7 @@ python -m src.arena.run_sprt taboun0_14 taboun0_14 --baseline-option NullMove=fa
 | `evaluate_pesto` | `src/evaluation/pesto_evaluation_function.py` | 0.13 and 0.14 | no, the search does |
 | `evaluate_neural` | `src/evaluation/neural_evaluation_function.py` | 1.1 | no, the search does |
 | `evaluate_nnue` | `src/evaluation/nnue_evaluation_function.py` | 1.2 | no, the search does |
+| `evaluate_king_nnue` | `src/evaluation/king_nnue_evaluation_function.py` | 1.3 | no, the search does |
 
 The first three return a flat mate score that does not depend on how far away the mate is, so every mating line looks equally good and a bot can shuffle instead of mating. 0.10 draws king and queen against king for that reason. An evaluation cannot fix this because it does not know the search ply. `evaluate_fast` therefore scores only live positions, and 0.12 scores mates in the search by their distance.
 
@@ -177,6 +183,8 @@ The first three return a flat mate score that does not depend on how far away th
 `evaluate_neural` is learned rather than written. It reads the board as 768 inputs, one per piece type, side and square, seen from the side to move. A network of 768, 128, 32 and 1 neurons turns them into one number, and that number times 400 is the score in centipawns. The network is trained with PyTorch by `src/training/train_1_1.py`, but playing only needs NumPy.
 
 `evaluate_nnue` reads both perspectives in one pass over the board (768 inputs for the side to move, 768 for the opponent), sums them through the same 768 to 128 layer with SCReLU (`clip(x, 0, 1)^2`), passes the 256 values through a 32-unit SCReLU layer, and picks one of 8 output weight vectors according to how many pieces remain on the board. Trained with horizontal mirroring by `src/training/train_1_2.py`, played with NumPy.
+
+`evaluate_king_nnue` adds horizontal mirroring on each side's king (files `e..h` flip to `a..d`), 8 king buckets per perspective (`6144` inputs) trained with a shared 768-input factorizer merged into `w1` at export, and a lazy incremental accumulator (`NnueAccumulator`) updated on `push`/`pop` during search. Trained on Lichess plus Stockfish self-play blended with real win/draw/loss outcomes by `src/training/train_1_3.py`, played with NumPy.
 
 ### Time limits and opening books
 
@@ -246,7 +254,7 @@ taboun/
 ├── src/
 │   ├── bot/                    # one file per bot version, plus time_control.py
 │   ├── evaluation/             # one evaluation function per file
-│   ├── training/               # prepare_data.py, train_1_1.py and train_1_2.py, the training of 1.x
+│   ├── training/               # prepare_data.py, selfplay.py and train_1_1..1_3.py, the training of 1.x
 │   ├── opening/                # Polyglot book lookup
 │   ├── uci/                    # UCI engine, engine.py, score.py, __main__.py
 │   ├── arena/                  # arena command, fastchess, Ordo, publication, SPRT, see src/arena/README.md

@@ -6,6 +6,11 @@ from pathlib import Path
 import chess
 import numpy as np
 
+from src.evaluation.king_nnue_evaluation_function import (
+    TOTAL_INPUTS,
+    evaluate_with_weights as evaluate_king_nnue_with_weights,
+    perspective_indices as king_perspective_indices,
+)
 from src.evaluation.neural_evaluation_function import (
     INPUTS,
     SCALE,
@@ -35,6 +40,13 @@ if TRAINING_INSTALLED:
         mirror_files,
         network_weights as nnue_weights,
         read_positions,
+    )
+    from src.training.train_1_3 import (
+        WDL_WEIGHT,
+        KingNnueNetwork,
+        blend_target,
+        network_weights as king_nnue_weights,
+        read_dataset,
     )
 
 POSITIONS = [
@@ -146,6 +158,74 @@ class Train1_2Tests(unittest.TestCase):
         # The endgame position has 10 pieces, so the remaining 22 slots are padded with INPUTS.
         self.assertEqual((own[2] == INPUTS).sum().item(), MAX_PIECES - 10)
         self.assertEqual((opponent[2] == INPUTS).sum().item(), MAX_PIECES - 10)
+
+
+@unittest.skipUnless(TRAINING_INSTALLED, "needs requirements-train.txt")
+class Train1_3Tests(unittest.TestCase):
+    def test_merged_factorizer_scores_like_the_trained_network(self) -> None:
+        torch.manual_seed(0)
+        network = KingNnueNetwork()
+        # Give the bucket-specific table non-zero weights too so the merge is truly tested.
+        with torch.no_grad():
+            network.features.weight[:TOTAL_INPUTS].uniform_(-0.02, 0.02)
+        weights = king_nnue_weights(network)
+        for fen in POSITIONS:
+            with self.subTest(fen=fen):
+                board = chess.Board(fen)
+                own = torch.full((1, MAX_PIECES), TOTAL_INPUTS, dtype=torch.int32)
+                opponent = torch.full((1, MAX_PIECES), TOTAL_INPUTS, dtype=torch.int32)
+                own_indices = king_perspective_indices(board, board.turn)
+                opp_indices = king_perspective_indices(board, not board.turn)
+                own[0, : len(own_indices)] = torch.tensor(own_indices, dtype=torch.int32)
+                opponent[0, : len(opp_indices)] = torch.tensor(opp_indices, dtype=torch.int32)
+                bucket = torch.tensor([phase_bucket(board)], dtype=torch.long)
+                with torch.no_grad():
+                    score = network(own, opponent, bucket).item() * SCALE
+                if board.turn == chess.BLACK:
+                    score = -score
+                self.assertAlmostEqual(evaluate_king_nnue_with_weights(board, weights), score, delta=1)
+
+    def test_weights_have_the_layout_the_bot_reads(self) -> None:
+        weights = king_nnue_weights(KingNnueNetwork())
+        self.assertEqual(weights["w1"].shape, (TOTAL_INPUTS, HIDDEN1))
+        self.assertEqual(weights["b1"].shape, (HIDDEN1,))
+        self.assertEqual(weights["w2"].shape, (2 * HIDDEN1, HIDDEN2))
+        self.assertEqual(weights["b2"].shape, (HIDDEN2,))
+        self.assertEqual(weights["w3"].shape, (BUCKETS, HIDDEN2))
+        self.assertEqual(weights["b3"].shape, (BUCKETS,))
+        self.assertTrue(weights["w1"].flags["C_CONTIGUOUS"])
+        self.assertEqual(weights["w1"].dtype, np.float32)
+
+    def test_padding_rows_stay_zero_after_an_optimizer_step(self) -> None:
+        torch.manual_seed(0)
+        network = KingNnueNetwork(hidden1=16, hidden2=8)
+        optimizer = torch.optim.AdamW(network.parameters(), lr=1e-2, weight_decay=1e-4)
+        own = torch.full((2, MAX_PIECES), TOTAL_INPUTS, dtype=torch.int32)
+        opponent = torch.full((2, MAX_PIECES), TOTAL_INPUTS, dtype=torch.int32)
+        own[:, 0] = 10
+        opponent[:, 0] = 800
+        buckets = torch.tensor([0, 7], dtype=torch.long)
+        loss = network(own, opponent, buckets).square().mean()
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        self.assertEqual(network.features.weight[TOTAL_INPUTS].abs().sum().item(), 0.0)
+        self.assertEqual(network.shared.weight[INPUTS].abs().sum().item(), 0.0)
+
+    def test_blend_target_and_read_dataset_handle_optional_result(self) -> None:
+        self.assertAlmostEqual(blend_target(0.0, None), 0.5)
+        self.assertAlmostEqual(blend_target(0.0, 1.0), 0.5 * (1.0 - WDL_WEIGHT) + WDL_WEIGHT)
+        fens = [" ".join(fen.split()[:4]) for fen in POSITIONS]
+        with tempfile.TemporaryDirectory() as directory:
+            p1 = Path(directory) / "lichess.parquet"
+            p2 = Path(directory) / "selfplay.parquet"
+            pq.write_table(pa.table({"fen": fens, "cp": [0, 0, 0]}), p1)
+            pq.write_table(pa.table({"fen": fens, "cp": [0, 0, 0], "result": [1.0, 0.5, 0.0]}), p2)
+            _, _, _, _, targets_lichess = read_dataset(p1)
+            _, _, _, _, targets_selfplay = read_dataset(p2)
+        self.assertEqual(targets_lichess.tolist(), [0.5, 0.5, 0.5])
+        self.assertAlmostEqual(targets_selfplay[0].item(), blend_target(0.0, 1.0), places=5)
+        self.assertAlmostEqual(targets_selfplay[2].item(), blend_target(0.0, 0.0), places=5)
 
 
 if __name__ == "__main__":

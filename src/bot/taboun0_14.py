@@ -104,11 +104,13 @@ class Search:
         tablebase: chess.syzygy.Tablebase | None,
         tablebase_pieces: int,
         quiescence_depth: int,
+        accumulator=None,
     ) -> None:
         self.deadline = deadline
         self.table = table
         self.max_table_entries = max_table_entries
         self.evaluate = evaluate
+        self.accumulator = accumulator
         self.history = history
         self.killer_moves = killer_moves
         self.history_heuristic = history_heuristic
@@ -135,8 +137,11 @@ class Search:
         self.table[key] = (depth, score_to_table(score, ply), flag, move)
 
     def static_eval(self, board: chess.Board) -> int:
-        """PeSTO scores from White's side. The search wants the side to move."""
-        score = self.evaluate(board)
+        """Evaluations score from White's side. The search wants the side to move."""
+        if self.accumulator is not None:
+            score = self.accumulator.evaluate(board)
+        else:
+            score = self.evaluate(board)
         return score if board.turn == chess.WHITE else -score
 
     def probe_tablebase(self, board: chess.Board) -> int | None:
@@ -235,6 +240,8 @@ class Search:
         best_move = previous_best
 
         for index, (move, _) in enumerate(self.order_moves(board, 0, previous_best)):
+            if self.accumulator is not None:
+                self.accumulator.push(board, move)
             board.push(move)
             try:
                 if index == 0 or not self.pvs:
@@ -245,6 +252,8 @@ class Search:
                         score = -self.negamax(board, depth - 1, -beta, -alpha, 1, True)
             finally:
                 board.pop()
+                if self.accumulator is not None:
+                    self.accumulator.pop()
 
             if score > best_score:
                 best_score, best_move = score, move
@@ -332,6 +341,8 @@ class Search:
         for index, (move, order_score) in enumerate(moves):
             quiet = order_score < CAPTURE_BASE
 
+            if self.accumulator is not None:
+                self.accumulator.push(board, move)
             board.push(move)
             try:
                 gives_check = board.is_check()
@@ -367,6 +378,8 @@ class Search:
                         score = -self.negamax(board, new_depth, -beta, -alpha, ply + 1, True)
             finally:
                 board.pop()
+                if self.accumulator is not None:
+                    self.accumulator.pop()
 
             if score > best_score:
                 best_score, best_move = score, move
@@ -403,11 +416,15 @@ class Search:
         best_score = stand_pat
 
         for move in self.order_captures(board):
+            if self.accumulator is not None:
+                self.accumulator.push(board, move)
             board.push(move)
             try:
                 score = -self.quiescence(board, -beta, -alpha, ply + 1, remaining_depth - 1)
             finally:
                 board.pop()
+                if self.accumulator is not None:
+                    self.accumulator.pop()
 
             if score > best_score:
                 best_score = score
@@ -534,6 +551,10 @@ class Taboun0_14(Taboun0_13):
                 self.opened_tablebase = chess.syzygy.open_tablebase(path)
         return self.opened_tablebase
 
+    def make_accumulator(self, board: chess.Board):
+        """Return an incremental evaluator for this search, or None."""
+        return None
+
     def choose_move(self, board: chess.Board) -> chess.Move:
         if self.use_book:
             book_move = choose_book_move(board)
@@ -571,6 +592,7 @@ class Taboun0_14(Taboun0_13):
             tablebase=tablebase,
             tablebase_pieces=self.syzygy_pieces,
             quiescence_depth=self.quiescence_depth,
+            accumulator=self.make_accumulator(board),
         )
         best_move = legal_moves[0]
         best_score = 0

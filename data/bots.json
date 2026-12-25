@@ -145,6 +145,15 @@
       "summary": "Runs 1.1's search on a two-perspective NNUE with 8 phase buckets.",
       "change": "Replaces the 1.1 MLP by a two-perspective NNUE (128 units per side, SCReLU, 32 hidden units, 8 piece-count output buckets) trained with horizontal mirroring on 8 million quiet positions.",
       "source_path": "src/bot/taboun1_2.py"
+    },
+    {
+      "id": "taboun1_3",
+      "name": "Taboun 1.3",
+      "lineage": "neural",
+      "version": "1.3",
+      "summary": "Incremental king-bucketed NNUE trained with Stockfish self-play and real game outcomes.",
+      "change": "Adds horizontal mirroring on the king, 8 king buckets with a shared factorizer, a lazy incremental accumulator during search, and self-play training data blended with real win/draw/loss results.",
+      "source_path": "src/bot/taboun1_3.py"
     }
   ]
 }
