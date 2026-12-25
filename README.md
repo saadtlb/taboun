@@ -35,29 +35,28 @@ Every bot has the same interface. It takes a board and returns a move.
 
 The bots are rated against each other in the arena. The rating is relative to this pool, with 0.2 fixed at 1000 as the origin. It is not a FIDE or Lichess rating. Every number comes with its 95% margin, and every published run links to its games and to the exact commit that played them.
 
-Standings after the official tournament played from 7 to 10 September 2026 at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing, 15600 games.
+Standings after the official tournament played from 23 to 25 December 2026 at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing, 24000 games.
 
 | Rank | Bot | Rating | Margin |
 | --- | --- | --- | --- |
-| 1 | 0.13 | 1971 | 31 |
-| 2 | 0.12 | 1893 | 29 |
-| 3 | 0.10 | 1602 | 24 |
-| 4 | 0.11 | 1596 | 23 |
-| 5 | 0.9 | 1461 | 22 |
-| 6 | 0.8 | 1383 | 22 |
-| 7 | 0.6 | 1345 | 22 |
-| 8 | 0.7 | 1303 | 21 |
-| 9 | 0.5 | 1235 | 21 |
-| 10 | 0.4 | 1158 | 21 |
-| 11 | 0.3 | 1056 | 21 |
-| 12 | 0.2 | 1000 | origin |
-| 13 | 0.1 | 345 | 69 |
+| 1 | 0.14 | 2352 | 34 |
+| 2 | 1.2 | 2247 | 33 |
+| 3 | 1.1 | 2213 | 32 |
+| 4 | 0.13 | 2115 | 31 |
+| 5 | 0.12 | 1985 | 30 |
+| 6 | 0.10 | 1738 | 27 |
+| 7 | 0.11 | 1698 | 27 |
+| 8 | 0.9 | 1577 | 26 |
+| 9 | 0.8 | 1485 | 25 |
+| 10 | 0.6 | 1445 | 25 |
+| 11 | 0.7 | 1407 | 25 |
+| 12 | 0.5 | 1334 | 25 |
+| 13 | 0.4 | 1290 | 25 |
+| 14 | 0.3 | 1198 | 25 |
+| 15 | 0.2 | 1000 | origin |
+| 16 | 0.1 | 375 | 78 |
 
-0.1 scored 14 points out of 2400, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
-
-The tournament was resumed once after an interruption and the resume replayed it from its first game, so the archive first held 18560 games. The 2960 games played before the resume were removed and the ranking was computed again on the 15600 games of the complete run. The manifest of the run records that rewrite.
-
-0.14 was added after this tournament. It beat 0.13 in a sequential test of 530 games at 10 seconds plus 0.1 second per move, a gain of about 143 points with a margin of 28. It joins the pool through the next gauntlet.
+0.1 scored 11 points (22 draws) out of 3000, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
 
 ## Play against a bot
 
