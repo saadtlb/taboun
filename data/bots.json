@@ -154,6 +154,15 @@
       "summary": "Incremental king-bucketed NNUE trained with Stockfish self-play and real game outcomes.",
       "change": "Adds horizontal mirroring on the king, 8 king buckets with a shared factorizer, a lazy incremental accumulator during search, and self-play training data blended with real win/draw/loss results.",
       "source_path": "src/bot/taboun1_3.py"
+    },
+    {
+      "id": "taboun1_4",
+      "name": "Taboun 1.4",
+      "lineage": "neural",
+      "version": "1.4",
+      "summary": "Chess Transformer (policy + value) searched with pure neural MCTS (PUCT).",
+      "change": "Replaces alpha-beta search and NNUE with an 8-layer Chess Transformer exported to ONNX that predicts both move probabilities and position value, combined with Monte Carlo Tree Search.",
+      "source_path": "src/bot/taboun1_4.py"
     }
   ]
 }

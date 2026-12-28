@@ -35,7 +35,7 @@ from src.evaluation.nnue_evaluation_function import (
     both_perspectives,
     phase_bucket,
 )
-from src.training.train_1_1 import REPO_ROOT, git_commit, write_weights
+from src.training.train_1_1 import REPO_ROOT, ensure_dataset, git_commit, write_weights
 
 HIDDEN1 = 128
 HIDDEN2 = 32
@@ -184,6 +184,7 @@ def main() -> None:
     torch.manual_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
+    ensure_dataset(args.dataset)
     print(f"Reading {args.dataset}...", flush=True)
     train_own, train_opp, train_buckets, train_mirror, train_scores = read_positions(args.dataset / "train.parquet")
     val_own, val_opp, val_buckets, _, val_scores = read_positions(args.dataset / "val.parquet")

@@ -42,7 +42,7 @@ from src.evaluation.king_nnue_evaluation_function import (
 )
 from src.evaluation.neural_evaluation_function import INPUTS, SCALE
 from src.evaluation.nnue_evaluation_function import BUCKETS, phase_bucket
-from src.training.train_1_1 import REPO_ROOT, git_commit, write_weights
+from src.training.train_1_1 import REPO_ROOT, ensure_dataset, git_commit, write_weights
 from src.training.train_1_2 import (
     BATCH_SIZE,
     HIDDEN1,
@@ -190,6 +190,8 @@ def main() -> None:
     torch.manual_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
+    ensure_dataset(args.lichess)
+    ensure_dataset(args.selfplay)
     print(f"Reading {args.lichess} and {args.selfplay}...", flush=True)
     lichess_train = read_dataset(args.lichess / "train.parquet")
     selfplay_train = read_dataset(args.selfplay / "train.parquet")

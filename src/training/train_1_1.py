@@ -26,11 +26,13 @@ import numpy as np
 import pyarrow.parquet as pq
 import torch
 import torch.nn.functional as F
+from huggingface_hub import snapshot_download
 from torch import nn
 
 from src.evaluation.neural_evaluation_function import INPUTS, SCALE, WEIGHTS_PATH, input_indices
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+HF_DATASET_REPO = "saadtaleb/taboun-data"
 
 HIDDEN1 = 128
 HIDDEN2 = 32
@@ -106,6 +108,21 @@ def write_weights(path: Path, weights: dict, report: dict) -> None:
     path.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
+def ensure_dataset(path: Path) -> Path:
+    """Download the prepared dataset from Hugging Face if it is not on disk yet."""
+    if (path / "train.parquet").is_file() and (path / "val.parquet").is_file():
+        return path
+    name = path.name
+    print(f"Downloading {name} from {HF_DATASET_REPO}...", flush=True)
+    snapshot_download(
+        repo_id=HF_DATASET_REPO,
+        repo_type="dataset",
+        allow_patterns=f"{name}/*",
+        local_dir=path.parent,
+    )
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train the neural evaluation.")
     parser.add_argument("--dataset", type=Path, default=REPO_ROOT / "data" / "training" / "datasets" / "evals_quiet")
@@ -116,6 +133,7 @@ def main() -> None:
     torch.manual_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
+    ensure_dataset(args.dataset)
     print(f"Reading {args.dataset}...", flush=True)
     train_inputs, train_scores = read_positions(args.dataset / "train.parquet")
     val_inputs, val_scores = read_positions(args.dataset / "val.parquet")

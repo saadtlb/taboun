@@ -2,3 +2,5 @@
 torch>=2.4
 datasets>=3.0
 pyarrow>=17.0
+onnx>=1.16
+onnxscript>=0.2

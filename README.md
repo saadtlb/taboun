@@ -8,7 +8,7 @@ The whole project is written to be read. Each version is one small file, and eve
 
 ## Versions
 
-Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns its evaluation instead of having it written by hand. 1.1 starts it with a small network trained on positions scored by Stockfish, 1.2 moves to a two-perspective NNUE with phase buckets, and 1.3 adds king buckets with horizontal mirroring, lazy incremental updates and self-play training. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
+Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns from data instead of relying on hand-written heuristics: 1.1 starts it with a small network trained on positions scored by Stockfish, 1.2 moves to a two-perspective NNUE with phase buckets, 1.3 adds king buckets with horizontal mirroring, lazy incremental updates and self-play training, and 1.4 replaces both NNUE and alpha-beta with an 8-layer Chess Transformer (policy + value) searched with pure neural MCTS (PUCT). A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
 
 | Version | Change | What it does |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Versions come in lineages. The 0.x lineage is classical, hand-written search and
 | 1.1 | Learned evaluation | Keeps 0.14's search and replaces PeSTO with a small neural network trained on 2 million positions scored by Stockfish. Its weights are downloaded separately, see [Weights of 1.x](#weights-of-1x). |
 | 1.2 | Two-perspective NNUE with phase buckets | Replaces 1.1's MLP with a two-perspective NNUE (`(768 -> 128) x 2 -> 32 -> 8 phase buckets`, SCReLU), trained with horizontal mirroring on 8 million quiet positions. |
 | 1.3 | Incremental king-bucketed NNUE + self-play | Adds horizontal mirroring on the king, 8 king buckets with a shared factorizer, a lazy incremental accumulator during search, and Stockfish self-play training blended with real win/draw/loss outcomes. |
+| 1.4 | Chess Transformer + MCTS (PUCT) | Replaces alpha-beta and NNUE with an 8-layer Chess Transformer (policy + value, 2.9M params, exported to ONNX) trained on 10 million Lichess and Stockfish self-play positions, searched with pure neural Monte Carlo Tree Search. |
 
 Every bot has the same interface. It takes a board and returns a move.
 
@@ -36,29 +37,30 @@ Every bot has the same interface. It takes a board and returns a move.
 
 The bots are rated against each other in the arena. The rating is relative to this pool, with 0.2 fixed at 1000 as the origin. It is not a FIDE or Lichess rating. Every number comes with its 95% margin, and every published run links to its games and to the exact commit that played them.
 
-Standings after the 1.3 gauntlet played on 25 December 2026 (3200 games against the pool, inheriting the 24000 games played from 23 to 25 December 2026, 27200 games in all) at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing.
+Standings after the 1.4 gauntlet played on 26–27 December 2026 (3400 games against the pool, inheriting the 27200 games played from 23 to 25 December 2026, 30600 games in all) at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing.
 
 | Rank | Bot | Rating | Margin |
 | --- | --- | --- | --- |
-| 1 | 1.3 | 2329 | 33 |
-| 2 | 0.14 | 2324 | 33 |
-| 3 | 1.2 | 2246 | 32 |
-| 4 | 1.1 | 2189 | 31 |
-| 5 | 0.13 | 2117 | 31 |
-| 6 | 0.12 | 1984 | 30 |
-| 7 | 0.10 | 1737 | 27 |
-| 8 | 0.11 | 1698 | 27 |
-| 9 | 0.9 | 1578 | 26 |
-| 10 | 0.8 | 1485 | 26 |
-| 11 | 0.6 | 1446 | 26 |
-| 12 | 0.7 | 1408 | 25 |
-| 13 | 0.5 | 1334 | 25 |
-| 14 | 0.4 | 1290 | 25 |
-| 15 | 0.3 | 1198 | 25 |
-| 16 | 0.2 | 1000 | origin |
-| 17 | 0.1 | 375 | 78 |
+| 1 | 1.4 | 2568 | 37 |
+| 2 | 1.3 | 2311 | 32 |
+| 3 | 0.14 | 2300 | 32 |
+| 4 | 1.2 | 2232 | 31 |
+| 5 | 1.1 | 2172 | 31 |
+| 6 | 0.13 | 2106 | 30 |
+| 7 | 0.12 | 1980 | 30 |
+| 8 | 0.10 | 1733 | 27 |
+| 9 | 0.11 | 1694 | 27 |
+| 10 | 0.9 | 1575 | 26 |
+| 11 | 0.8 | 1483 | 26 |
+| 12 | 0.6 | 1444 | 26 |
+| 13 | 0.7 | 1406 | 26 |
+| 14 | 0.5 | 1333 | 25 |
+| 15 | 0.4 | 1290 | 25 |
+| 16 | 0.3 | 1197 | 25 |
+| 17 | 0.2 | 1000 | origin |
+| 18 | 0.1 | 374 | 79 |
 
-0.1 scored 11 points (22 draws) out of 3200, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
+0.1 scored 11 points (22 draws) out of 3400, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
 
 ## Play against a bot
 
@@ -101,20 +103,29 @@ pip install huggingface_hub
 hf download saadtaleb/taboun --include "taboun1_1/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_2/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_3/*" --local-dir data/weights
+hf download saadtaleb/taboun --include "taboun1_4/*" --local-dir data/weights
 ```
 
-The weights land in `data/weights/taboun1_x/taboun1_x.npz`, where each bot reads them. The 0.x bots need nothing.
+The weights land in `data/weights/taboun1_x/taboun1_x.npz` (and `.onnx` for 1.4), where each bot reads them. The 0.x bots need nothing.
 
-To train them yourself instead, install the training libraries and run the data preparation and training scripts. `prepare_data` streams positions scored by Stockfish from the Lichess dataset [Lichess/chess-position-evaluations](https://huggingface.co/datasets/Lichess/chess-position-evaluations), `selfplay` generates random-opening Stockfish games with real game outcomes, and each `train_1_x` script trains its network on GPU or CPU.
+To train them yourself instead, install the training libraries and run any `train_1_x` script. Each script downloads its prepared dataset automatically from [saadtaleb/taboun-data](https://huggingface.co/datasets/saadtaleb/taboun-data) if it is not already on disk, or you can rebuild the datasets from scratch with `prepare_data`, `selfplay` and `prepare_policy_data`.
 
 ```bash
 pip install -r requirements-train.txt
+python -m src.training.train_1_1   # downloads evals_quiet (2M) if missing
+python -m src.training.train_1_2   # downloads evals_quiet_8m (8M) if missing
+python -m src.training.train_1_3   # downloads evals_quiet_8m + selfplay (2.5M) if missing
+python -m src.training.train_1_4   # downloads policy_lichess_8m + policy_selfplay_2m (10M) if missing
+```
+
+To rebuild the datasets from scratch instead of downloading them:
+
+```bash
 python -m src.training.prepare_data                                            # 2M positions for 1.1
-python -m src.training.train_1_1
 python -m src.training.prepare_data --name evals_quiet_8m --positions 8000000  # 8M positions for 1.2 and 1.3
-python -m src.training.train_1_2
 python -m src.training.selfplay --stockfish /path/to/stockfish --positions 2500000
-python -m src.training.train_1_3
+python -m src.training.prepare_policy_data --source lichess --positions 8000000
+python -m src.training.prepare_policy_data --source selfplay --stockfish /path/to/stockfish --positions 2000000
 ```
 
 ## Adding a version
@@ -173,6 +184,7 @@ python -m src.arena.run_sprt taboun0_14 taboun0_14 --baseline-option NullMove=fa
 | `evaluate_neural` | `src/evaluation/neural_evaluation_function.py` | 1.1 | no, the search does |
 | `evaluate_nnue` | `src/evaluation/nnue_evaluation_function.py` | 1.2 | no, the search does |
 | `evaluate_king_nnue` | `src/evaluation/king_nnue_evaluation_function.py` | 1.3 | no, the search does |
+| `evaluate_transformer` | `src/evaluation/transformer_evaluation_function.py` | 1.4 | no, the search does |
 
 The first three return a flat mate score that does not depend on how far away the mate is, so every mating line looks equally good and a bot can shuffle instead of mating. 0.10 draws king and queen against king for that reason. An evaluation cannot fix this because it does not know the search ply. `evaluate_fast` therefore scores only live positions, and 0.12 scores mates in the search by their distance.
 
@@ -185,6 +197,8 @@ The first three return a flat mate score that does not depend on how far away th
 `evaluate_nnue` reads both perspectives in one pass over the board (768 inputs for the side to move, 768 for the opponent), sums them through the same 768 to 128 layer with SCReLU (`clip(x, 0, 1)^2`), passes the 256 values through a 32-unit SCReLU layer, and picks one of 8 output weight vectors according to how many pieces remain on the board. Trained with horizontal mirroring by `src/training/train_1_2.py`, played with NumPy.
 
 `evaluate_king_nnue` adds horizontal mirroring on each side's king (files `e..h` flip to `a..d`), 8 king buckets per perspective (`6144` inputs) trained with a shared 768-input factorizer merged into `w1` at export, and a lazy incremental accumulator (`NnueAccumulator`) updated on `push`/`pop` during search. Trained on Lichess plus Stockfish self-play blended with real win/draw/loss outcomes by `src/training/train_1_3.py`, played with NumPy.
+
+`evaluate_transformer` reads the board from the side to move's perspective as 64 square tokens plus 12 castling/en-passant flags and runs an 8-layer Pre-LN Transformer (6 heads, 192 dim, 384 FFN, learned 64×64 pairwise attention bias per layer) exported to ONNX via `onnxruntime` on a single CPU thread. One forward pass outputs both a 4,168-move policy distribution (all moves and promotions) and a spatial value head in `[-1, +1]`, which `Taboun1_4` searches with pure Monte Carlo Tree Search (PUCT + First Play Urgency). Trained on 10 million Lichess and Stockfish self-play positions (including tactical captures, checks and promotions) by `src/training/train_1_4.py`.
 
 ### Time limits and opening books
 
@@ -237,8 +251,8 @@ Adding a bot takes five steps. Write `src/bot/taboun0_15.py`. Register it in `sr
 ```text
 taboun/
 ├── README.md
-├── requirements.txt            # python-chess and NumPy, to play
-├── requirements-train.txt      # PyTorch and the Hugging Face datasets library, to train 1.x
+├── requirements.txt            # python-chess, NumPy and onnxruntime, to play
+├── requirements-train.txt      # PyTorch, ONNX export and Hugging Face datasets, to train 1.x
 ├── data/
 │   ├── bots.json               # editorial card of each bot version, shown on the site
 │   ├── syzygy/                 # optional Syzygy tablebases for 0.14 (not in git)
@@ -254,7 +268,7 @@ taboun/
 ├── src/
 │   ├── bot/                    # one file per bot version, plus time_control.py
 │   ├── evaluation/             # one evaluation function per file
-│   ├── training/               # prepare_data.py, selfplay.py and train_1_1..1_3.py, the training of 1.x
+│   ├── training/               # prepare_data.py, selfplay.py, prepare_policy_data.py and train_1_1..1_4.py
 │   ├── opening/                # Polyglot book lookup
 │   ├── uci/                    # UCI engine, engine.py, score.py, __main__.py
 │   ├── arena/                  # arena command, fastchess, Ordo, publication, SPRT, see src/arena/README.md
