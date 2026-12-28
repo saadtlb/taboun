@@ -24,6 +24,7 @@ from src.bot.taboun1_1 import Taboun1_1
 from src.bot.taboun1_2 import Taboun1_2
 from src.bot.taboun1_3 import Taboun1_3
 from src.bot.taboun1_4 import Taboun1_4
+from src.bot.taboun1_5 import Taboun1_5
 
 BOT_REGISTRY = {
     "taboun0_1": Taboun0_1,
@@ -44,6 +45,7 @@ BOT_REGISTRY = {
     "taboun1_2": Taboun1_2,
     "taboun1_3": Taboun1_3,
     "taboun1_4": Taboun1_4,
+    "taboun1_5": Taboun1_5,
 }
 
 BOT_ID = re.compile(r"^taboun(\d+)_(\d+)$")
