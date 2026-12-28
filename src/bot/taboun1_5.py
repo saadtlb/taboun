@@ -38,6 +38,9 @@ MLH_SCALE = 20.0
 MIN_EARLY_STOP_SIMS = 64
 EARLY_STOP_CHECK_EVERY = 16
 MAX_CACHE_ENTRIES = 32_768
+UNCERTAIN_VISIT_RATIO = 1.5
+MIN_MOVES_LEFT = 12.0
+MAX_MOVES_LEFT = 50.0
 
 
 class Bt4MctsNode:
@@ -219,6 +222,28 @@ def can_stop_early(
     return best.visits > second.visits + remaining_sims * 0.9 and best.q_value() >= second.q_value() - 0.02
 
 
+def is_uncertain(root: Bt4MctsNode) -> bool:
+    """True when the top two root moves are still close enough to justify extra time."""
+    best, second = top_two_children(root)
+    if second is None:
+        return False
+    if best.visits < second.visits * UNCERTAIN_VISIT_RATIO:
+        return True
+    return best.q_value() < second.q_value() - 0.02
+
+
+def adaptive_soft_budget(
+    root: Bt4MctsNode,
+    clock_budget: tuple[float, float, float, float],
+) -> tuple[float, float]:
+    """Adjust soft budget using the Transformer's predicted remaining plies."""
+    _, hard_budget, usable_clock, increment = clock_budget
+    expected_moves = max(MIN_MOVES_LEFT, min(MAX_MOVES_LEFT, root.moves_left() * 0.5))
+    target = usable_clock / expected_moves + increment * 0.8
+    soft_budget = min(hard_budget, max(0.001, target))
+    return soft_budget, hard_budget
+
+
 def best_root_move(root: Bt4MctsNode) -> chess.Move:
     """Pick the most-visited move at the root, breaking ties by value, speed and prior."""
     best_move = None
@@ -239,6 +264,8 @@ class Taboun1_5:
 
     lineage = "neural"
 
+    uci_options = {"Threads": "threads", "AdaptiveTime": "adaptive_time"}
+
     evaluate = staticmethod(evaluate_bt4)
 
     def __init__(
@@ -247,14 +274,28 @@ class Taboun1_5:
         use_book: bool = True,
         stop_event: Event | None = None,
         max_simulations: int | None = None,
+        threads: int = 1,
+        adaptive_time: bool = False,
     ) -> None:
         self.time_limit = time_limit
         self.use_book = use_book
         self.stop_event = stop_event
         self.max_simulations = max_simulations
+        self.threads = threads
+        self.adaptive_time = adaptive_time
+        self.clock_budget: tuple[float, float, float, float] | None = None
         self.eval_cache: dict[tuple[int, int], tuple] = {}
         self.saved_board: chess.Board | None = None
         self.saved_root: Bt4MctsNode | None = None
+
+    def set_clock_budget(self, clock_budget: tuple[float, float, float, float] | None) -> None:
+        """Receive (soft_s, hard_s, usable_s, inc_s) from UCI for game-clock searches."""
+        self.clock_budget = clock_budget
+
+    def evaluate_board(self, board: chess.Board):
+        if self.evaluate is evaluate_bt4 and self.threads != 1:
+            return evaluate_bt4(board, threads=self.threads)
+        return self.evaluate(board)
 
     def reuse_root(self, board: chess.Board) -> Bt4MctsNode | None:
         """Reuse the existing subtree if the opponent played a move we already explored."""
@@ -293,6 +334,9 @@ class Taboun1_5:
         self.saved_root = child
 
     def choose_move(self, board: chess.Board) -> chess.Move:
+        clock_budget = self.clock_budget
+        self.clock_budget = None
+
         if self.use_book:
             book_move = choose_book_move(board)
             if book_move is not None:
@@ -309,15 +353,22 @@ class Taboun1_5:
             return legal_moves[0]
 
         started = time.perf_counter()
-        deadline = make_deadline(self.time_limit, self.stop_event)
 
         root = self.reuse_root(board)
         if root is None:
             root = Bt4MctsNode(prior=1.0)
-            run_simulation(root, board, self.evaluate, self.eval_cache)
+            run_simulation(root, board, self.evaluate_board, self.eval_cache)
             new_simulations = 1
         else:
             new_simulations = 0
+
+        if self.adaptive_time and clock_budget is not None and self.max_simulations is None:
+            soft_budget, hard_budget = adaptive_soft_budget(root, clock_budget)
+            soft_expires_at = started + soft_budget
+            deadline = make_deadline(hard_budget, self.stop_event)
+        else:
+            deadline = make_deadline(self.time_limit, self.stop_event)
+            soft_expires_at = deadline.expires_at if deadline is not None else None
 
         while self.max_simulations is None or new_simulations < self.max_simulations:
             try:
@@ -326,13 +377,16 @@ class Taboun1_5:
                 break
             if (
                 self.max_simulations is None
-                and deadline is not None
+                and soft_expires_at is not None
                 and new_simulations > 0
                 and new_simulations % EARLY_STOP_CHECK_EVERY == 0
-                and can_stop_early(root, new_simulations, started, deadline.expires_at)
             ):
-                break
-            run_simulation(root, board, self.evaluate, self.eval_cache)
+                if time.perf_counter() >= soft_expires_at:
+                    if not is_uncertain(root):
+                        break
+                elif can_stop_early(root, new_simulations, started, soft_expires_at):
+                    break
+            run_simulation(root, board, self.evaluate_board, self.eval_cache)
             new_simulations += 1
 
         chosen = best_root_move(root)

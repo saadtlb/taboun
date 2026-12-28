@@ -74,8 +74,8 @@ def encode_move(move: chess.Move, turn: chess.Color) -> int:
 
 
 @functools.cache
-def read_session(path: Path) -> ort.InferenceSession:
-    """Load an ONNX model once on a single CPU thread."""
+def read_session(path: Path, threads: int = 1) -> ort.InferenceSession:
+    """Load an ONNX model once with the requested CPU thread count."""
     if not path.is_file():
         bot = path.stem
         version = bot.removeprefix("taboun")
@@ -86,7 +86,8 @@ def read_session(path: Path) -> ort.InferenceSession:
             f"then `python -m src.training.train_{version}`."
         )
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 1
+    # Default 1 thread for arena fairness; measured +28% at 2 threads, +45% at 4 threads on Taboun1_5.
+    options.intra_op_num_threads = max(1, threads)
     options.inter_op_num_threads = 1
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])

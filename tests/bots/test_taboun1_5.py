@@ -6,7 +6,7 @@ from pathlib import Path
 
 import chess
 
-from src.bot.taboun1_5 import Bt4MctsNode, Taboun1_5, select_child
+from src.bot.taboun1_5 import Bt4MctsNode, Taboun1_5, adaptive_soft_budget, is_uncertain, select_child
 from src.evaluation.bt4_evaluation_function import evaluate_with_session, read_session
 
 TRAINING_INSTALLED = importlib.util.find_spec("torch") is not None
@@ -69,6 +69,39 @@ class Taboun1_5Tests(unittest.TestCase):
             if black_has_mate:
                 break
         self.assertFalse(black_has_mate, f"Move {move.uci()} allowed mate in 1")
+
+    def test_adaptive_soft_budget_and_uncertainty(self) -> None:
+        short_root = Bt4MctsNode(prior=1.0)
+        short_root.visits = 10
+        short_root.moves_left_sum = 200.0  # 20 plies (~10 moves left -> clamped to 12)
+
+        long_root = Bt4MctsNode(prior=1.0)
+        long_root.visits = 10
+        long_root.moves_left_sum = 1000.0  # 100 plies (~50 moves left)
+
+        clock_budget = (6.0, 13.0, 180.0, 2.0)
+        short_soft, short_hard = adaptive_soft_budget(short_root, clock_budget)
+        long_soft, long_hard = adaptive_soft_budget(long_root, clock_budget)
+        self.assertGreater(short_soft, long_soft)
+        self.assertLessEqual(short_soft, short_hard)
+        self.assertLessEqual(long_soft, long_hard)
+
+        # Tiny zeitnot budget never exceeds hard_budget.
+        tiny_soft, tiny_hard = adaptive_soft_budget(short_root, (0.01, 0.02, 0.1, 0.0))
+        self.assertLessEqual(tiny_soft, tiny_hard)
+
+        # Close top-2 visits are uncertain; clear leader is confident.
+        root = Bt4MctsNode(prior=1.0)
+        c1 = Bt4MctsNode(prior=0.5)
+        c2 = Bt4MctsNode(prior=0.5)
+        c1.visits, c1.value_sum = 50, 5.0
+        c2.visits, c2.value_sum = 45, 4.5
+        root.children = {chess.Move.from_uci("e2e4"): c1, chess.Move.from_uci("d2d4"): c2}
+        self.assertTrue(is_uncertain(root))
+
+        c1.visits, c1.value_sum = 90, 9.0
+        c2.visits, c2.value_sum = 20, 2.0
+        self.assertFalse(is_uncertain(root))
 
     def test_moves_left_utility_prefers_fast_wins_and_slow_losses(self) -> None:
         fast_move = chess.Move.from_uci("e2e4")

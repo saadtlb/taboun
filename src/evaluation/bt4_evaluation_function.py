@@ -94,6 +94,9 @@ def evaluate_with_session(
     return priors, wdl, moves_left
 
 
-def evaluate_bt4(board: chess.Board) -> tuple[dict[chess.Move, float], tuple[float, float, float], float]:
+def evaluate_bt4(
+    board: chess.Board,
+    threads: int = 1,
+) -> tuple[dict[chess.Move, float], tuple[float, float, float], float]:
     """Evaluate the board with the trained Taboun1_5 ONNX BT4-lite Transformer."""
-    return evaluate_with_session(board, read_session(WEIGHTS_PATH))
+    return evaluate_with_session(board, read_session(WEIGHTS_PATH, threads))

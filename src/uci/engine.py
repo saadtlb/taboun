@@ -28,8 +28,12 @@ from src.uci.score import score_after_move
 
 
 MOVE_OVERHEAD_MS = 25
+MAX_MOVE_OVERHEAD_MS = 5000
+MAX_SPIN_VALUE = 64
 DEFAULT_MOVES_TO_GO = 30
 MAX_SHARE_OF_CLOCK = 0.25
+HARD_TIME_MULTIPLIER = 2.2
+HARD_SHARE_OF_CLOCK = 0.20
 ANALYSIS_LIMIT_SECONDS = 24 * 60 * 60
 
 
@@ -86,32 +90,56 @@ def parse_go(tokens: list[str]) -> GoCommand:
     return GoCommand(**values)
 
 
-def allocate_time(command: GoCommand, white_to_move: bool) -> float:
+def allocate_time(
+    command: GoCommand,
+    white_to_move: bool,
+    overhead_ms: int = MOVE_OVERHEAD_MS,
+) -> float:
     """Return a safe per-move budget in seconds."""
     if command.movetime_ms is not None:
-        return max(0.001, (command.movetime_ms - MOVE_OVERHEAD_MS) / 1000)
+        return max(0.001, (command.movetime_ms - overhead_ms) / 1000)
 
     remaining_ms = command.white_time_ms if white_to_move else command.black_time_ms
     increment_ms = command.white_increment_ms if white_to_move else command.black_increment_ms
     if remaining_ms is None:
         return float(ANALYSIS_LIMIT_SECONDS)
 
-    usable_ms = max(1, remaining_ms - MOVE_OVERHEAD_MS)
+    usable_ms = max(1, remaining_ms - overhead_ms)
     moves_to_go = max(1, command.moves_to_go or DEFAULT_MOVES_TO_GO)
     target_ms = usable_ms / moves_to_go + increment_ms * 0.8
     maximum_ms = min(usable_ms, max(1, usable_ms * MAX_SHARE_OF_CLOCK))
     return max(0.001, min(target_ms, maximum_ms) / 1000)
 
 
+def allocate_clock(
+    command: GoCommand,
+    white_to_move: bool,
+    overhead_ms: int = MOVE_OVERHEAD_MS,
+) -> tuple[float, float, float, float] | None:
+    """Return (soft_s, hard_s, usable_s, increment_s) for game-clock searches, else None."""
+    if command.movetime_ms is not None:
+        return None
+    remaining_ms = command.white_time_ms if white_to_move else command.black_time_ms
+    increment_ms = command.white_increment_ms if white_to_move else command.black_increment_ms
+    if remaining_ms is None:
+        return None
+
+    usable_ms = max(1, remaining_ms - overhead_ms)
+    soft_s = allocate_time(command, white_to_move, overhead_ms)
+    hard_cap_s = min(usable_ms / 1000, max(soft_s, usable_ms * HARD_SHARE_OF_CLOCK / 1000))
+    hard_s = min(hard_cap_s, soft_s * HARD_TIME_MULTIPLIER)
+    return soft_s, max(soft_s, hard_s), usable_ms / 1000, increment_ms / 1000
+
+
 def declared_options(bot_class) -> dict[str, tuple[str, object]]:
-    """Return ``{option name: (constructor keyword, default)}`` for a bot class."""
+    """Return {option name: (constructor keyword, default)} for a bot class."""
     mapping = getattr(bot_class, "uci_options", None) or {}
     parameters = inspect.signature(bot_class).parameters
     options = {}
     for name, keyword in mapping.items():
         parameter = parameters.get(keyword)
         default = None if parameter is None else parameter.default
-        if isinstance(default, bool) or isinstance(default, str):
+        if isinstance(default, (bool, int, str)):
             options[name] = (keyword, default)
     return options
 
@@ -119,12 +147,20 @@ def declared_options(bot_class) -> dict[str, tuple[str, object]]:
 def option_line(name: str, default: object) -> str:
     if isinstance(default, bool):
         return f"option name {name} type check default {'true' if default else 'false'}"
+    if isinstance(default, int):
+        return f"option name {name} type spin default {default} min 1 max {MAX_SPIN_VALUE}"
     return f"option name {name} type string default {default or '<empty>'}"
 
 
 def parse_option_value(default: object, raw: str):
     if isinstance(default, bool):
         return raw.strip().lower() not in {"false", "0", "off", "no"}
+    if isinstance(default, int):
+        try:
+            parsed = int(raw.strip())
+        except ValueError:
+            return default
+        return max(1, min(MAX_SPIN_VALUE, parsed))
     value = raw.strip()
     return "" if value == "<empty>" else value
 
@@ -172,6 +208,7 @@ class UciEngine:
         self.bot_name = bot_name
         self.bot_class = BOT_REGISTRY[bot_name]
         self.own_book = own_book
+        self.move_overhead_ms = MOVE_OVERHEAD_MS
         self.output = output
         self.board = chess.Board()
         self.stop_event = threading.Event()
@@ -231,10 +268,13 @@ class UciEngine:
         self.search_number += 1
         search_number = self.search_number
         board = self.board.copy(stack=True)
-        budget = allocate_time(command, board.turn == chess.WHITE)
+        budget = allocate_time(command, board.turn == chess.WHITE, self.move_overhead_ms)
+        clock_budget = allocate_clock(command, board.turn == chess.WHITE, self.move_overhead_ms)
 
         if hasattr(self.bot, "time_limit"):
             self.bot.time_limit = budget
+        if hasattr(self.bot, "set_clock_budget"):
+            self.bot.set_clock_budget(clock_budget)
         if self.original_depth is not None:
             requested = command.depth or self.original_depth
             self.bot.depth = min(self.original_depth, max(1, requested))
@@ -292,6 +332,10 @@ class UciEngine:
             self.send(f"id name {display_name(self.bot_name)}")
             self.send("id author saadtlb")
             self.send(f"option name OwnBook type check default {'true' if self.own_book else 'false'}")
+            self.send(
+                f"option name Move Overhead type spin default {self.move_overhead_ms} "
+                f"min 0 max {MAX_MOVE_OVERHEAD_MS}"
+            )
             for option_name, (_, default) in self.options.items():
                 self.send(option_line(option_name, default))
             self.send("uciok")
@@ -329,6 +373,12 @@ class UciEngine:
         value = " ".join(tokens[value_index + 1 :]).strip()
         if name == "ownbook":
             self.set_own_book(value.lower() not in {"false", "0", "off", "no"})
+        elif name == "move overhead":
+            try:
+                parsed = int(value)
+            except ValueError:
+                return
+            self.move_overhead_ms = max(0, min(MAX_MOVE_OVERHEAD_MS, parsed))
         else:
             self.set_option(name, value)
 

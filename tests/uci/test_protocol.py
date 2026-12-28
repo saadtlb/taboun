@@ -10,7 +10,7 @@ from pathlib import Path
 
 import chess
 
-from src.uci.engine import GoCommand, UciEngine, allocate_time, parse_go, parse_position
+from src.uci.engine import GoCommand, UciEngine, allocate_clock, allocate_time, parse_go, parse_position
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +41,20 @@ class ParsingTests(unittest.TestCase):
 
     def test_movetime_reserves_protocol_overhead(self) -> None:
         self.assertEqual(allocate_time(GoCommand(movetime_ms=1000), True), 0.975)
+        self.assertEqual(allocate_time(GoCommand(movetime_ms=1000), True, overhead_ms=800), 0.2)
+
+    def test_allocate_clock_returns_soft_and_hard_bounds_for_game_clocks(self) -> None:
+        self.assertIsNone(allocate_clock(GoCommand(movetime_ms=1000), True))
+        self.assertIsNone(allocate_clock(GoCommand(infinite=True), True))
+        bounds = allocate_clock(GoCommand(white_time_ms=180_000, white_increment_ms=2000), True, overhead_ms=800)
+        self.assertIsNotNone(bounds)
+        assert bounds is not None
+        soft_s, hard_s, usable_s, inc_s = bounds
+        self.assertGreater(soft_s, 5.0)
+        self.assertGreater(hard_s, soft_s)
+        self.assertLessEqual(hard_s, usable_s)
+        self.assertAlmostEqual(usable_s, 179.2, places=3)
+        self.assertAlmostEqual(inc_s, 2.0, places=3)
 
 
 class InProcessProtocolTests(unittest.TestCase):
@@ -77,6 +91,32 @@ class InProcessProtocolTests(unittest.TestCase):
 
         engine.handle("setoption name SyzygyPath value <empty>")
         self.assertEqual(engine.bot.syzygy_path, "")
+
+    def test_move_overhead_and_spin_threads_options(self) -> None:
+        output = io.StringIO()
+        engine = UciEngine("taboun1_5", output=output)
+        engine.handle("uci")
+        announced = output.getvalue()
+        self.assertIn("option name Move Overhead type spin default 25 min 0 max 5000", announced)
+        self.assertIn("option name Threads type spin default 1 min 1 max 64", announced)
+        self.assertIn("option name AdaptiveTime type check default false", announced)
+
+        engine.handle("setoption name Move Overhead value 800")
+        engine.handle("setoption name Threads value 2")
+        engine.handle("setoption name AdaptiveTime value true")
+        self.assertEqual(engine.move_overhead_ms, 800)
+        self.assertEqual(engine.bot.threads, 2)
+        self.assertTrue(engine.bot.adaptive_time)
+
+        # Kept across ucinewgame and clamped within bounds.
+        engine.handle("ucinewgame")
+        self.assertEqual(engine.move_overhead_ms, 800)
+        self.assertEqual(engine.bot.threads, 2)
+        self.assertTrue(engine.bot.adaptive_time)
+        engine.handle("setoption name Move Overhead value 99999")
+        engine.handle("setoption name Threads value 0")
+        self.assertEqual(engine.move_overhead_ms, 5000)
+        self.assertEqual(engine.bot.threads, 1)
 
 
 class SubprocessProtocolTests(unittest.TestCase):
