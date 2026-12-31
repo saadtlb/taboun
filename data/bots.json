@@ -172,6 +172,15 @@
       "summary": "BT4-lite Chess Transformer (Smolgen, WDL, Moves-Left) with Leela-style MCTS.",
       "change": "Upgrades the Transformer with dynamic Smolgen attention biases, SwiGLU, WDL and Moves-Left heads, 50-move clock awareness, and 20M multi-PV positions including forced mates and 1.4 arena games; upgrades MCTS with tree reuse, transposition caching, Moves-Left utility, and smart early stop.",
       "source_path": "src/bot/taboun1_5.py"
+    },
+    {
+      "id": "taboun1_6",
+      "name": "Taboun 1.6",
+      "lineage": "neural",
+      "version": "1.6",
+      "summary": "Distilled BT4 v2 Chess Transformer (HL-Gauss, Uncertainty, Muon) with Leela-grade MCTS.",
+      "change": "Distills a 15-layer x 384-dim (28.4M) Teacher trained with Muon, 128-bin HL-Gauss value, uncertainty head, repetition awareness, and 28M deep Lichess, tactical puzzle, and Stockfish DAgger positions into a CPU-fast 10-layer x 256-dim (8.8M, QInt8 ONNX) Student; upgrades MCTS with 2-fold repetition detection, exact checkmate solver, dominance-safe LCB root selection, 65k LRU cache, and batched virtual loss.",
+      "source_path": "src/bot/taboun1_6.py"
     }
   ]
 }

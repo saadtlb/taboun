@@ -8,7 +8,7 @@ The whole project is written to be read. Each version is one small file, and eve
 
 ## Versions
 
-Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns from data instead of relying on hand-written heuristics: 1.1 starts it with a small network trained on positions scored by Stockfish, 1.2 moves to a two-perspective NNUE with phase buckets, 1.3 adds king buckets with horizontal mirroring, lazy incremental updates and self-play training, 1.4 replaces both NNUE and alpha-beta with an 8-layer Chess Transformer (policy + value) searched with pure neural MCTS (PUCT), and 1.5 upgrades to a 10-layer BT4-lite Transformer (dynamic Smolgen attention, SwiGLU, WDL and Moves-Left heads, QInt8 ONNX) with Leela-style MCTS (tree reuse, transposition cache, Moves-Left utility, early stop). A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
+Versions come in lineages. The 0.x lineage is classical, hand-written search and evaluation, one idea per version. The 1.x lineage learns from data instead of relying on hand-written heuristics: 1.1 starts it with a small network trained on positions scored by Stockfish, 1.2 moves to a two-perspective NNUE with phase buckets, 1.3 adds king buckets with horizontal mirroring, lazy incremental updates and self-play training, 1.4 replaces both NNUE and alpha-beta with an 8-layer Chess Transformer (policy + value) searched with pure neural MCTS (PUCT), 1.5 upgrades to a 10-layer BT4-lite Transformer (dynamic Smolgen attention, SwiGLU, WDL and Moves-Left heads, QInt8 ONNX) with Leela-style MCTS (tree reuse, transposition cache, Moves-Left utility, early stop), and 1.6 distills a 15-layer 28.4M Teacher trained with Muon, 128-bin HL-Gauss value and uncertainty on 28 million deep Lichess, puzzle and Stockfish DAgger positions into a CPU-fast 10-layer Student searched with 2-fold repetition detection, an exact checkmate solver and dominance-safe LCB. A bot's id is its lineage and its number, `taboun0_14` for version 0.14, and its file, its class and its card carry the same name.
 
 | Version | Change | What it does |
 | --- | --- | --- |
@@ -31,38 +31,40 @@ Versions come in lineages. The 0.x lineage is classical, hand-written search and
 | 1.3 | Incremental king-bucketed NNUE + self-play | Adds horizontal mirroring on the king, 8 king buckets with a shared factorizer, a lazy incremental accumulator during search, and Stockfish self-play training blended with real win/draw/loss outcomes. |
 | 1.4 | Chess Transformer + MCTS (PUCT) | Replaces alpha-beta and NNUE with an 8-layer Chess Transformer (policy + value, 2.9M params, exported to ONNX) trained on 10 million Lichess and Stockfish self-play positions, searched with pure neural Monte Carlo Tree Search. |
 | 1.5 | BT4-lite Transformer + Leela-style MCTS | Upgrades to a 10-layer BT4-lite Transformer (8.55M params, dynamic Smolgen attention biases, SwiGLU, WDL + Moves-Left heads, 50-move clock, QInt8 ONNX) trained on 20 million multi-PV positions including forced mates and 1.4's arena games, with tree reuse, transposition cache, Moves-Left utility and smart early stop. |
+| 1.6 | Distilled BT4 v2 Transformer + Leela-grade MCTS | Distills a 15-layer x 384-dim (28.4M) Teacher trained with Muon, 128-bin HL-Gauss value, uncertainty head and repetition awareness on 28 million deep Lichess, tactical puzzle and Stockfish DAgger positions into a CPU-fast 10-layer x 256-dim Student (8.84M params, dynamic-batch QInt8 ONNX), searched with 2-fold repetition detection, exact checkmate solver, dominance-safe LCB, 65k LRU cache and batched virtual loss. |
 
 Every bot has the same interface. It takes a board and returns a move.
 
 ## Ratings
 
-The bots are rated against each other in the arena. The rating is relative to this pool, with 0.2 fixed at 1000 as the origin. It is not a FIDE or Lichess rating. Every number comes with its 95% margin, and every published run links to its games and to the exact commit that played them.
+The bots are rated against each other in the arena. The arena rating is relative to this pool, with 0.2 fixed at 1000 as the origin. It is not a FIDE or Lichess rating. Every number comes with its 95% margin, and every published run links to its games and to the exact commit that played them. The **Lichess Blitz** column lists the approximate rating observed on the live Lichess bot account [`Tab0un`](https://lichess.org/@/Tab0un) (`3+2` rated against humans and bots) for versions that have played there.
 
-Standings after the 1.5 gauntlet played on 27–28 December 2026 (3600 games against the pool, inheriting the 30600 games played from 23 to 27 December 2026, 34200 games in all) at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing.
+Standings after the 1.6 gauntlet played on 31 December 2026 (3800 games against the pool, inheriting the 34200 games played from 23 to 28 December 2026, 38000 games in all) at 60 seconds plus 0.6 second per move, 100 mirrored openings, 200 games per pairing.
 
-| Rank | Bot | Rating | Margin |
-| --- | --- | --- | --- |
-| 1 | 1.5 | 3073 | 66 |
-| 2 | 1.4 | 2564 | 36 |
-| 3 | 1.3 | 2309 | 32 |
-| 4 | 0.14 | 2298 | 32 |
-| 5 | 1.2 | 2231 | 31 |
-| 6 | 1.1 | 2170 | 31 |
-| 7 | 0.13 | 2105 | 30 |
-| 8 | 0.12 | 1978 | 30 |
-| 9 | 0.10 | 1732 | 27 |
-| 10 | 0.11 | 1693 | 27 |
-| 11 | 0.9 | 1574 | 26 |
-| 12 | 0.8 | 1483 | 26 |
-| 13 | 0.6 | 1444 | 26 |
-| 14 | 0.7 | 1406 | 26 |
-| 15 | 0.5 | 1334 | 25 |
-| 16 | 0.4 | 1290 | 25 |
-| 17 | 0.3 | 1197 | 25 |
-| 18 | 0.2 | 1000 | origin |
-| 19 | 0.1 | 374 | 79 |
+| Rank | Bot | Rating | Margin | Lichess Blitz |
+| --- | --- | --- | --- | --- |
+| 1 | 1.6 | 3191 | 61 | ~2300+ (live) |
+| 2 | 1.5 | 3069 | 57 | ~2304 (200g) |
+| 3 | 1.4 | 2569 | 36 | — |
+| 4 | 1.3 | 2309 | 32 | — |
+| 5 | 0.14 | 2298 | 32 | — |
+| 6 | 1.2 | 2231 | 31 | — |
+| 7 | 1.1 | 2170 | 31 | — |
+| 8 | 0.13 | 2105 | 30 | — |
+| 9 | 0.12 | 1978 | 29 | — |
+| 10 | 0.10 | 1732 | 27 | — |
+| 11 | 0.11 | 1694 | 27 | — |
+| 12 | 0.9 | 1574 | 26 | — |
+| 13 | 0.8 | 1483 | 26 | — |
+| 14 | 0.6 | 1444 | 26 | — |
+| 15 | 0.7 | 1406 | 25 | — |
+| 16 | 0.5 | 1334 | 25 | — |
+| 17 | 0.4 | 1290 | 25 | — |
+| 18 | 0.3 | 1197 | 25 | — |
+| 19 | 0.2 | 1000 | origin | — |
+| 20 | 0.1 | 374 | 79 | — |
 
-0.1 scored 11 points (22 draws) out of 3600, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
+0.1 scored 11 points (22 draws) out of 3800, hence its wide margin. A bot that scores no point at all cannot be rated and is listed as unrated.
 
 ## Play against a bot
 
@@ -107,11 +109,12 @@ hf download saadtaleb/taboun --include "taboun1_2/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_3/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_4/*" --local-dir data/weights
 hf download saadtaleb/taboun --include "taboun1_5/*" --local-dir data/weights
+hf download saadtaleb/taboun --include "taboun1_6/*" --local-dir data/weights
 ```
 
-The weights land in `data/weights/taboun1_x/taboun1_x.npz` (and `.onnx` for 1.4 and 1.5), where each bot reads them. The 0.x bots need nothing.
+The weights land in `data/weights/taboun1_x/taboun1_x.npz` (and `.onnx` for 1.4, 1.5 and 1.6), where each bot reads them. The 0.x bots need nothing.
 
-To train them yourself instead, install the training libraries and run any `train_1_x` script. Each script downloads its prepared dataset automatically from [saadtaleb/taboun-data](https://huggingface.co/datasets/saadtaleb/taboun-data) if it is not already on disk, or you can rebuild the datasets from scratch with `prepare_data`, `selfplay`, `prepare_policy_data` and `prepare_bt4_data`.
+To train them yourself instead, install the training libraries and run any `train_1_x` script. Each script downloads its prepared dataset automatically from [saadtaleb/taboun-data](https://huggingface.co/datasets/saadtaleb/taboun-data) if it is not already on disk, or you can rebuild the datasets from scratch with `prepare_data`, `selfplay`, `prepare_policy_data`, `prepare_bt4_data` and `prepare_v6_data`.
 
 ```bash
 pip install -r requirements-train.txt
@@ -120,6 +123,8 @@ python -m src.training.train_1_2   # downloads evals_quiet_8m (8M) if missing
 python -m src.training.train_1_3   # downloads evals_quiet_8m + selfplay (2.5M) if missing
 python -m src.training.train_1_4   # downloads policy_lichess_8m + policy_selfplay_2m (10M) if missing
 python -m src.training.train_1_5   # downloads bt4_lichess_16m + bt4_selfplay_4m (20M) if missing
+python -m src.training.train_1_6 --arch teacher  # train the 15x384 Teacher on 28M V6 positions
+python -m src.training.train_1_6 --arch student --teacher-checkpoint data/training/checkpoints/taboun1_6_teacher_15x384.pt
 ```
 
 To rebuild the datasets from scratch instead of downloading them:
@@ -132,6 +137,9 @@ python -m src.training.prepare_policy_data --source lichess --positions 8000000
 python -m src.training.prepare_policy_data --source selfplay --stockfish /path/to/stockfish --positions 2000000
 python -m src.training.prepare_bt4_data --source lichess --positions 16000000
 python -m src.training.prepare_bt4_data --source selfplay --stockfish /path/to/stockfish --positions 3700000
+python -m src.training.prepare_v6_data --source lichess --positions 24000000
+python -m src.training.prepare_v6_data --source puzzles --stockfish /path/to/stockfish --positions 2000000
+python -m src.training.prepare_v6_data --source dagger --stockfish /path/to/stockfish --positions 2000000
 ```
 
 ## Adding a version
@@ -192,6 +200,7 @@ python -m src.arena.run_sprt taboun0_14 taboun0_14 --baseline-option NullMove=fa
 | `evaluate_king_nnue` | `src/evaluation/king_nnue_evaluation_function.py` | 1.3 | no, the search does |
 | `evaluate_transformer` | `src/evaluation/transformer_evaluation_function.py` | 1.4 | no, the search does |
 | `evaluate_bt4` | `src/evaluation/bt4_evaluation_function.py` | 1.5 | no, the search does |
+| `evaluate_bt4_v2` | `src/evaluation/bt4_v2_evaluation_function.py` | 1.6 | no, the search does |
 
 The first three return a flat mate score that does not depend on how far away the mate is, so every mating line looks equally good and a bot can shuffle instead of mating. 0.10 draws king and queen against king for that reason. An evaluation cannot fix this because it does not know the search ply. `evaluate_fast` therefore scores only live positions, and 0.12 scores mates in the search by their distance.
 
@@ -208,6 +217,8 @@ The first three return a flat mate score that does not depend on how far away th
 `evaluate_transformer` reads the board from the side to move's perspective as 64 square tokens plus 12 castling/en-passant flags and runs an 8-layer Pre-LN Transformer (6 heads, 192 dim, 384 FFN, learned 64×64 pairwise attention bias per layer) exported to ONNX via `onnxruntime` on a single CPU thread. One forward pass outputs both a 4,168-move policy distribution (all moves and promotions) and a spatial value head in `[-1, +1]`, which `Taboun1_4` searches with pure Monte Carlo Tree Search (PUCT + First Play Urgency). Trained on 10 million Lichess and Stockfish self-play positions (including tactical captures, checks and promotions) by `src/training/train_1_4.py`.
 
 `evaluate_bt4` upgrades the architecture to a 10-layer BT4-lite Transformer (8 heads, 256 dim, 384 SwiGLU FFN, RMSNorm, dynamic Smolgen 64×64 attention biases, 8.55M params) with a 13th global flag for the 50-move clock, quantized to QInt8 per-channel ONNX (~11.2 MB, 1.9× faster than FP32 on a single CPU thread). It outputs move priors, 3-class WDL probabilities `(loss, draw, win)` and predicted remaining plies (`moves_left`). `Taboun1_5` searches it with Leela-style MCTS (tree reuse across moves, Zobrist evaluation cache, policy-weighted FPU, Moves-Left utility and smart early stop). Trained on 20 million multi-PV positions including forced mates and 1.4's arena games by `src/training/train_1_5.py`.
+
+`evaluate_bt4_v2` adds a 14th metadata flag for repetition history (`is_repeated`), a 128-bin HL-Gauss distributional value head blended with 3-class WDL, a value-error uncertainty head, and dynamic-batch (1..64) QInt8 per-channel ONNX inference (~12 MB, ~243 eval/s on a single CPU thread). `src/training/train_1_6.py` first trains a 15-layer x 384-dim Teacher (28.4M params) with Muon + AdamW on 28 million deep Lichess, Lichess puzzle and 20k-node Stockfish DAgger positions (`prepare_v6_data.py`), then distills it live into a CPU-fast 10-layer x 256-dim Student (8.84M params) that retains ~99.5% of the Teacher's accuracy at 2.6× the speed. `Taboun1_6` searches it with 2-fold repetition detection inside MCTS, an exact checkmate solver (`PROVEN_WIN` / `PROVEN_LOSS` with shortest mate distance), dominance-safe Lower Confidence Bound (LCB) root selection, a 65k LRU transposition cache, and optional batched virtual loss (`BatchSize`, `Threads`, `AdaptiveTime`).
 
 ### Time limits and opening books
 
@@ -277,7 +288,7 @@ taboun/
 ├── src/
 │   ├── bot/                    # one file per bot version, plus time_control.py
 │   ├── evaluation/             # one evaluation function per file
-│   ├── training/               # prepare_data.py, selfplay.py, prepare_policy_data.py, prepare_bt4_data.py and train_1_1..1_5.py
+│   ├── training/               # prepare_data.py, selfplay.py, prepare_policy_data.py, prepare_bt4_data.py, prepare_v6_data.py and train_1_1..1_6.py
 │   ├── opening/                # Polyglot book lookup
 │   ├── uci/                    # UCI engine, engine.py, score.py, __main__.py
 │   ├── arena/                  # arena command, fastchess, Ordo, publication, SPRT, see src/arena/README.md
